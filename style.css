@@ -145,3 +145,4 @@ textarea:focus{outline:0;border-color:var(--blue);box-shadow:0 0 0 3px rgba(18,1
 .xres{text-align:center}.xres .xs{font-size:56px;font-weight:800;line-height:1.2}.xres .xs small{font-size:22px;color:#667}
 .row2{display:flex;gap:8px;margin:0 0 12px}.row2 .btn{flex:1}
 .xw{color:#a31616;margin-top:6px}.xc{color:#0f7b4f;font-weight:700;margin-top:4px}.xn{color:#556;font-size:14px;margin-top:6px;line-height:1.8}
+.xh{margin-top:8px}.xhint{margin-top:8px;color:#0d4a47;background:#e3f1ef;border-radius:10px;padding:0 10px;line-height:1.9}.xhint:not(:empty){padding:8px 10px}
