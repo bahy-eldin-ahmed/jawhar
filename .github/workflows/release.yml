@@ -13,7 +13,7 @@ jobs:
       - uses: actions/checkout@v4
       - run: |
           base64 -d apk.b64 > jawhar.apk
-          echo "ad267cd72f3c33c71cab91da24306c232a47b511ab2daf31de924007c8660202  jawhar.apk" | sha256sum -c -
+          echo "d89317394c6d968749c95b7dd52a22f45082d5aee6e1fc9e0fbcde3e50cd8bba  jawhar.apk" | sha256sum -c -
           gh release create v1 jawhar.apk --title "جوهر 1.0" --notes "تطبيق جوهر للأندرويد" || gh release upload v1 jawhar.apk --clobber
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
