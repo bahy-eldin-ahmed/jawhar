@@ -225,7 +225,7 @@ async function adminExams(){
     const ks=Object.keys(by);
     sum=ks.length?`<div class="tw"><table><tr><th>الامتحان</th><th>عدد الطلاب</th><th>عدد المحاولات</th><th>متوسط الدرجة</th></tr>${ks.map(k=>`<tr><td>${esc((SUBJECTS.find(x=>x.k===k)||{}).t||k)}</td><td>${by[k].u.size}</td><td>${by[k].n}</td><td>${Math.round(by[k].t/by[k].n)} / 100</td></tr>`).join('')}</table></div>`:'';
   }catch(e){}
-  box.innerHTML=sum+(data||[]).length?`<div class="tw"><table><tr><th>الاسم</th><th>المستخدم</th><th>المادة</th><th>الدرجة</th><th>تلميحات</th><th>التاريخ</th></tr>${data.map(r=>`<tr><td>${esc(r.profiles?r.profiles.name:'؟')}</td><td dir="ltr">${esc(r.profiles?r.profiles.username:'')}</td><td>${esc((SUBJECTS.find(x=>x.k===r.subject)||{}).t||r.subject)}</td><td>${r.score} / 100 (${r.correct}/${r.total})</td><td>${r.hints_used||0}</td><td>${fmt(r.created_at)}</td></tr>`).join('')}</table></div>`:'<div class="notice small">لا توجد نتائج بعد</div>';
+  box.innerHTML=sum+((data||[]).length?`<div class="tw"><table><tr><th>الاسم</th><th>المستخدم</th><th>المادة</th><th>الدرجة</th><th>تلميحات</th><th>التاريخ</th></tr>${data.map(r=>`<tr><td>${esc(r.profiles?r.profiles.name:'؟')}</td><td dir="ltr">${esc(r.profiles?r.profiles.username:'')}</td><td>${esc((SUBJECTS.find(x=>x.k===r.subject)||{}).t||r.subject)}</td><td>${r.score} / 100 (${r.correct}/${r.total})</td><td>${r.hints_used||0}</td><td>${fmt(r.created_at)}</td></tr>`).join('')}</table></div>`:'<div class="notice small">لا توجد نتائج بعد</div>');
 }
 async function pubRatings(){
   const box=$('#pubr'); if(!box) return;
