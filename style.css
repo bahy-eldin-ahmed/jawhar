@@ -111,3 +111,8 @@ h2{color:var(--navy);border-right:4px solid var(--gold);padding-right:10px}
 #viewer .vt #vd{font-size:18px}
 .vb .hint{color:#cfe3df;font-size:12px}
 #pages{touch-action:pan-x pan-y;-webkit-overflow-scrolling:touch}
+.hadith{position:relative;margin:0 0 14px;padding:20px 18px 16px;border-radius:20px;background:linear-gradient(145deg,#0a3a38,#12706b);color:#fff;text-align:center;box-shadow:0 6px 18px rgba(13,74,71,.28);border:1px solid rgba(200,160,74,.55);overflow:hidden}
+.hadith::before{content:"\201D";position:absolute;top:-18px;right:10px;font-size:110px;color:rgba(200,160,74,.25);font-family:serif;line-height:1}
+.hadith .hq{color:var(--gold);font-weight:800;font-size:16px;margin-bottom:8px;letter-spacing:.3px}
+.hadith .ht{font-size:20px;line-height:2.1;font-weight:600}
+.hadith .hs{margin-top:10px;font-size:13px;color:#cfe3df;border-top:1px solid rgba(255,255,255,.18);padding-top:8px}
