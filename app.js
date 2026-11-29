@@ -220,10 +220,11 @@ async function adminExams(){
   const {data,error}=await sb.from('exam_results').select('subject,score,correct,total,hints_used,created_at,profiles(name,username)').order('created_at',{ascending:false}).limit(200);
   if(error){box.innerHTML='<div class="notice small">تعذر التحميل</div>';return}
   let sum='';
-  try{ const a=await sb.from('exam_results').select('user_id,subject,score').limit(10000); const by={};
+  try{ const a=await sb.from('exam_results').select('user_id,subject,score').limit(10000); const ex=await sb.from('exams').select('subject'); const by={};
+    (ex.data||[]).forEach(e=>by[e.subject]={u:new Set(),n:0,t:0});
     (a.data||[]).forEach(r=>{const o=by[r.subject]||(by[r.subject]={u:new Set(),n:0,t:0});o.u.add(r.user_id);o.n++;o.t+=r.score});
     const ks=Object.keys(by);
-    sum=ks.length?`<div class="tw"><table><tr><th>الامتحان</th><th>عدد الطلاب</th><th>عدد المحاولات</th><th>متوسط الدرجة</th></tr>${ks.map(k=>`<tr><td>${esc((SUBJECTS.find(x=>x.k===k)||{}).t||k)}</td><td>${by[k].u.size}</td><td>${by[k].n}</td><td>${Math.round(by[k].t/by[k].n)} / 100</td></tr>`).join('')}</table></div>`:'';
+    sum=ks.map(k=>`<div class="card xsum"><b>${esc((SUBJECTS.find(x=>x.k===k)||{}).t||k)}</b><div class="stats"><div class="stat"><b>${by[k].u.size}</b><span>طالب أدّى الامتحان</span></div><div class="stat"><b>${by[k].n}</b><span>عدد المحاولات</span></div><div class="stat"><b>${by[k].n?Math.round(by[k].t/by[k].n):'—'}</b><span>متوسط الدرجة</span></div></div></div>`).join('');
   }catch(e){}
   box.innerHTML=sum+((data||[]).length?`<div class="tw"><table><tr><th>الاسم</th><th>المستخدم</th><th>المادة</th><th>الدرجة</th><th>تلميحات</th><th>التاريخ</th></tr>${data.map(r=>`<tr><td>${esc(r.profiles?r.profiles.name:'؟')}</td><td dir="ltr">${esc(r.profiles?r.profiles.username:'')}</td><td>${esc((SUBJECTS.find(x=>x.k===r.subject)||{}).t||r.subject)}</td><td>${r.score} / 100 (${r.correct}/${r.total})</td><td>${r.hints_used||0}</td><td>${fmt(r.created_at)}</td></tr>`).join('')}</table></div>`:'<div class="notice small">لا توجد نتائج بعد</div>');
 }
@@ -482,9 +483,9 @@ async function adminView(){
     <div class="stat"><b>${st.downloads}</b><span>تنزيلات الملفات</span></div>
     <div class="stat"><b>${st.reads}</b><span>مرات القراءة</span></div>
    </div>
+   <h2>نتائج الامتحانات</h2><div id="xlist"><div class="vload" style="color:#666">…</div></div>
    <h2>التقييمات <span id="rcount"></span></h2><div id="rlist"><div class="vload" style="color:#666">…</div></div>
    <h2>الرسائل والشكاوى <span id="mcount"></span></h2><div id="mlist"><div class="vload" style="color:#666">…</div></div>
-   <h2>نتائج الامتحانات</h2><div id="xlist"><div class="vload" style="color:#666">…</div></div>
    <h2>إرسال إشعار للطلاب</h2>
    <div class="card"><label>العنوان</label><input id="nt" type="text" maxlength="100"><label>المادة (اختياري)</label><select id="ns"><option value="">بدون</option>${SUBJECTS.map(s=>`<option value="${s.k}">${esc(s.t)}</option>`).join('')}</select><label>النص (اختياري)</label><textarea id="nbd" rows="2" maxlength="500"></textarea><div class="err" id="ne"></div><button class="btn p" id="nsend" style="width:100%;margin-top:6px">نشر الإشعار</button></div>
    <h2>رفع ملف جديد</h2>
