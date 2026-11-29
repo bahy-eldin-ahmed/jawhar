@@ -10,6 +10,7 @@ const SUBJECTS = [
   {k:'commercial',t:'القانون التجاري والبحري والجوي'},
   {k:'muqaran',t:'القضاء والشهادة في الفقه الإسلامي المقارن'}
 ];
+function askc(msg){return new Promise(res=>{const o=document.createElement('div');o.className='dlg';o.innerHTML='<div class="dbox" role="dialog"><p></p><div class="dbtn"><button class="btn p" data-y>موافق</button><button class="btn" data-n>إلغاء</button></div></div>';o.querySelector('p').textContent=msg;const f=v=>{o.remove();res(v)};o.querySelector('[data-y]').onclick=()=>f(true);o.querySelector('[data-n]').onclick=()=>f(false);o.onclick=e=>{if(e.target===o)f(false)};document.body.appendChild(o)})}
 const $ = s => document.querySelector(s);
 const app = $('#app');
 const esc = s => String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -174,13 +175,13 @@ async function examView(k,s,ex){
    <button class="btn p" id="xs" style="width:100%;margin-bottom:24px">إنهاء وتسليم</button></div>`;
   const prog=()=>{const c=ans.filter(a=>a!==null).length; $('#xp').textContent='أجبت عن '+AR(c)+' من '+AR(Q.length)+' · التلميحات المتبقية: '+AR(left)};
   prog();
-  $('#bk').onclick=()=>{ if(ans.some(a=>a!==null)&&!confirm('الخروج يلغي إجاباتك. متأكد؟'))return; subjectView(k) };
+  $('#bk').onclick=async()=>{ if(ans.some(a=>a!==null)&&!await askc('الخروج يلغي إجاباتك. متأكد؟'))return; subjectView(k) };
   app.querySelectorAll('input[type=radio]').forEach(r=>r.onchange=()=>{ans[+r.name.slice(1)]=+r.value;prog()});
   app.querySelectorAll('[data-h]').forEach(b=>b.onclick=async()=>{
     const i=+b.dataset.h, box=$('#xh'+i);
     if(hints[i]!==undefined){ box.textContent=hints[i]; return }
     if(left<=0){ toast('انتهت التلميحات المسموحة في هذه المحاولة'); return }
-    if(!confirm('سيُحسب هذا تلميحًا من '+AR(left)+' متبقية. عرض التلميح؟'))return;
+    if(!await askc('سيُحسب هذا تلميحًا من '+AR(left)+' متبقية. عرض التلميح؟'))return;
     b.disabled=true;
     let r; try{ r=await sb.rpc('get_hint',{p_attempt:att,p_i:i}) }catch(e){ r={error:e} }
     b.disabled=false;
@@ -189,7 +190,7 @@ async function examView(k,s,ex){
   });
   $('#xs').onclick=async()=>{
     const un=ans.filter(a=>a===null).length;
-    if(un&&!confirm('لم تُجب عن '+AR(un)+' سؤال. تسليم الامتحان الآن؟'))return;
+    if(un&&!await askc('لم تُجب عن '+AR(un)+' سؤال. تسليم الامتحان الآن؟'))return;
     $('#xs').disabled=true; $('#xe').textContent='';
     let r; try{ r=await sb.rpc('submit_exam',{p_attempt:att,p_answers:ans}) }catch(e){ r={error:e} }
     if(r.error||!r.data){ $('#xe').textContent='تعذر التسليم، تأكد من الاتصال وحاول مرة أخرى'; $('#xs').disabled=false; return }
@@ -283,7 +284,7 @@ async function downloadsView(){
   w.innerHTML='<div class="notice small">الملفات المحمّلة محفوظة داخل التطبيق لحسابك فقط، وتُفتح من غير إنترنت.</div>'+list.map(x=>`<div class="file"><div class="n">${esc(x.sname)} - ${esc(x.title)}<br><small>${fmtSize(x.size)}</small></div>
     <button class="btn p" data-r="${esc(x.fid)}">قراءة</button><button class="btn s" data-x="${esc(x.fid)}">إزالة</button></div>`).join('');
   w.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>readFile(list.find(x=>x.fid===b.dataset.r).file||{id:b.dataset.r,title:list.find(x=>x.fid===b.dataset.r).title},{t:list.find(x=>x.fid===b.dataset.r).sname}));
-  w.querySelectorAll('[data-x]').forEach(b=>b.onclick=async()=>{ if(!confirm('إزالة الملف من التنزيلات؟'))return; await dlDel(b.dataset.x); downloadsView() });
+  w.querySelectorAll('[data-x]').forEach(b=>b.onclick=async()=>{ if(!await askc('إزالة الملف من التنزيلات؟'))return; await dlDel(b.dataset.x); downloadsView() });
 }
 async function signed(path,dl){
   const {data,error}=await sb.storage.from('files').createSignedUrl(path,600,dl?{download:dl}:undefined);
@@ -464,7 +465,7 @@ async function adminMessages(){
     toast(r.error?'تعذر إرسال الرد':'تم إرسال الرد'); adminMessages();
   });
   box.querySelectorAll('[data-rd]').forEach(b=>b.onclick=async()=>{ await sb.from('messages').update({is_read:b.dataset.v==='1'}).eq('id',b.dataset.rd); adminMessages() });
-  box.querySelectorAll('[data-rx]').forEach(b=>b.onclick=async()=>{ if(!confirm('حذف الرسالة نهائيًا؟'))return; await sb.from('messages').delete().eq('id',b.dataset.rx); adminMessages() });
+  box.querySelectorAll('[data-rx]').forEach(b=>b.onclick=async()=>{ if(!await askc('حذف الرسالة نهائيًا؟'))return; await sb.from('messages').delete().eq('id',b.dataset.rx); adminMessages() });
 }
 /* ---------- admin ---------- */
 async function adminView(){
@@ -511,7 +512,7 @@ async function adminView(){
    <div class="notice small">رقم «المسجّلون» هو عدد الحسابات المنشأة، وهو أقرب رقم لعدد من استعمل التطبيق. عدد مرات تثبيت التطبيق على الهاتف لا يمكن قياسه بدقة.</div>`;
   adminMessages(); adminRatings(); adminExams();
   app.querySelectorAll('[data-del]').forEach(b=>b.onclick=async()=>{
-    if(!confirm('حذف الملف نهائيًا؟'))return;
+    if(!await askc('حذف الملف نهائيًا؟'))return;
     const f=files.find(x=>x.id===b.dataset.del);
     if(f) await sb.storage.from('files').remove([f.path]);
     await sb.from('files').delete().eq('id',b.dataset.del); await loadFiles(); adminView();
