@@ -85,6 +85,9 @@ function homeView(){
   app.innerHTML = head('جوهر', topBtns)+`<div class="wrap">
    <div class="notice">${FILES_NOTICE}</div>
    <div class="notice small">${RECORD_NOTICE}</div>
+   ${(()=>{const l=lsget(lastKey(),null); if(!l||!files.find(x=>x.id===l.fid))return ''; const p=lsget(posKey(l.fid),1); return `<button class="subj cont" id="cont"><span class="t">متابعة القراءة<small>${esc(l.sname)} - ${esc(l.title)}${p>1?' (صفحة '+p+')':''}</small></span></button>`})()}
+   <input type="search" id="srch" class="srch" placeholder="ابحث عن ملف أو مادة…">
+   <div id="sres"></div>
    <button class="subj" id="dlb"><span class="t">التنزيلات</span><span class="c" id="dlc">…</span></button>
    <h2>المواد</h2>
    ${SUBJECTS.map(s=>{const n=files.filter(f=>f.subject===s.k).length;
@@ -94,6 +97,12 @@ function homeView(){
   app.querySelectorAll('.subj[data-k]').forEach(b=>b.onclick=()=>subjectView(b.dataset.k));
   $('#out').onclick=async()=>{try{await sb.auth.signOut()}catch(e){} localStorage.removeItem('jw_me');me=null;authView()};
   $('#dlb').onclick=downloadsView;
+  if($('#cont')) $('#cont').onclick=()=>{const l=lsget(lastKey(),null);const f=files.find(x=>x.id===l.fid);const s=SUBJECTS.find(x=>x.k===f.subject)||{t:l.sname};readFile(f,s)};
+  $('#srch').oninput=e=>{const q=e.target.value.trim(); const r=$('#sres');
+    if(!q){r.innerHTML='';return}
+    const hit=files.filter(f=>{const s=(SUBJECTS.find(x=>x.k===f.subject)||{}).t||''; return (s+' '+f.title).includes(q)});
+    r.innerHTML=hit.length?hit.map(f=>{const s=SUBJECTS.find(x=>x.k===f.subject)||{t:''};return `<div class="file"><div class="n">${esc(s.t)} - ${esc(f.title)}</div><button class="btn p" data-sr="${f.id}">قراءة</button></div>`}).join(''):'<div class="notice small">لا نتائج</div>';
+    r.querySelectorAll('[data-sr]').forEach(b=>b.onclick=()=>{const f=files.find(x=>x.id===b.dataset.sr);readFile(f,SUBJECTS.find(x=>x.k===f.subject)||{t:''})})};
   dlList().then(l=>{const e=$('#dlc'); if(e) e.textContent=l.length?l.length+' ملفات':'لا شيء بعد'}).catch(()=>{});
   if(me.is_admin) $('#adm').onclick=adminView;
 }
@@ -138,40 +147,81 @@ async function downloadFile(f,s,btn){
 }
 
 /* ---------- reader ---------- */
-let zoom=1, curDoc=null, io=null;
+const lsget=(k,d)=>{try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}};
+const lsset=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+const posKey=fid=>'jw_pos_'+(me?me.id:'x')+'_'+fid;
+const lastKey=()=>'jw_last_'+(me?me.id:'x');
+let curFile=null, saveT=null;
+
+let zoom=1, curDoc=null, io=null, curPage=1, baseRatio=1.414;
+const ZMIN=.5, ZMAX=4;
 async function readFile(f,s){
   const v=document.createElement('div'); v.id='viewer';
-  v.innerHTML=`<div class="vt"><button id="vx">✕</button><div class="tt">${esc(s.t)} - ${esc(f.title)}</div><button id="vm">−</button><button id="vp">+</button></div><div id="pages"><div class="vload">جارٍ التحميل…</div></div>`;
+  v.innerHTML=`<div class="vt"><button id="vx" aria-label="إغلاق">✕</button><button id="vd" aria-label="الوضع الليلي" title="الوضع الليلي">🌙</button><div class="tt">${esc(f.title)}<small>${esc(s.t)}</small></div></div>
+  <div id="pages"><div id="pgin"><div class="vload">جارٍ التحميل…</div></div></div>
+  <div class="vb"><button id="vm" aria-label="تصغير">−</button><button id="vz" title="ملاءمة العرض">100%</button><button id="vp" aria-label="تكبير">+</button><span class="sp"></span><button id="vn" aria-label="التالي">‹</button><span class="pgi"><input id="vi" type="number" min="1" inputmode="numeric" value="1"><span id="vt2">/ …</span></span><button id="vv" aria-label="السابق">›</button></div>`;
   document.body.appendChild(v);
-  $('#vx').onclick=()=>{io&&io.disconnect();curDoc&&curDoc.destroy();curDoc=null;v.remove()};
+  curFile={f,s}; if(lsget('jw_dark',false)) v.classList.add('dark');
+  $('#vd').onclick=()=>{v.classList.toggle('dark');lsset('jw_dark',v.classList.contains('dark'))};
+  $('#vx').onclick=()=>{saveNow();io&&io.disconnect();curDoc&&curDoc.destroy();curDoc=null;v.remove()};
   try{
     let buf=null;
     try{ const rec=await dlGet(f.id); if(rec&&rec.blob){ buf=await rec.blob.arrayBuffer(); logEvent(f.id,'read') } }catch(e){}
     if(!buf){ const u=await signed(f.path); logEvent(f.id,'read'); buf=await (await fetch(u)).arrayBuffer(); }
     curDoc=await pdfjs.getDocument({data:buf}).promise;
-    zoom=1; await layoutPages();
-    $('#vm').onclick=()=>{zoom=Math.max(.6,zoom-.2);layoutPages()};
-    $('#vp').onclick=()=>{zoom=Math.min(3,zoom+.2);layoutPages()};
-  }catch(e){ $('#pages').innerHTML='<div class="vload">تعذر فتح الملف</div>' }
+    zoom=lsget('jw_zoom',1); curPage=1; await layoutPages();
+    $('#vt2').textContent='/ '+curDoc.numPages; $('#vi').max=curDoc.numPages;
+    $('#vm').onclick=()=>setZoom(zoom/1.25);
+    $('#vp').onclick=()=>setZoom(zoom*1.25);
+    $('#vz').onclick=()=>setZoom(1);
+    $('#vn').onclick=()=>gotoPage(curPage+1);
+    $('#vv').onclick=()=>gotoPage(curPage-1);
+    $('#vi').onchange=e=>gotoPage(parseInt(e.target.value)||1);
+    const box=$('#pages');
+    box.addEventListener('scroll',()=>{ const h=pageH(); if(!h)return; const n=Math.min(curDoc.numPages,Math.max(1,Math.floor((box.scrollTop+box.clientHeight/3-8)/h)+1)); if(n!==curPage){curPage=n;$('#vi').value=n;saveSoon()} },{passive:true});
+    pinch(box);
+    lsset(lastKey(),{fid:f.id,title:f.title,sname:s.t,subject:f.subject});
+    const sp=lsget(posKey(f.id),1); if(sp>1&&sp<=curDoc.numPages){ gotoPage(sp); toast('رجعت لآخر صفحة قرأتها: '+sp) }
+  }catch(e){ $('#pgin').innerHTML='<div class="vload">تعذر فتح الملف</div>' }
+}
+function saveSoon(){ clearTimeout(saveT); saveT=setTimeout(saveNow,600) }
+function saveNow(){ clearTimeout(saveT); if(curFile&&curDoc) lsset(posKey(curFile.f.id),curPage) }
+function pageH(){ const p=document.querySelector('#pgin .pg'); return p?p.offsetHeight+10:0 }
+function gotoPage(n){ if(!curDoc)return; n=Math.min(curDoc.numPages,Math.max(1,n)); curPage=n; $('#vi').value=n; $('#pages').scrollTop=(n-1)*pageH(); }
+async function setZoom(z){
+  z=Math.min(ZMAX,Math.max(ZMIN,z)); if(Math.abs(z-zoom)<.001||!curDoc)return;
+  const box=$('#pages'); const h=pageH(); const frac=h?(box.scrollTop/h):0;
+  zoom=z; lsset('jw_zoom',z); await layoutPages(); box.scrollTop=frac*pageH();
 }
 async function layoutPages(){
   const box=$('#pages'); const doc=curDoc; if(!doc) return;
-  io&&io.disconnect(); box.innerHTML='';
-  const p1=await doc.getPage(1); const vp1=p1.getViewport({scale:1});
-  const W=Math.min(box.clientWidth-16, 900)*zoom, H=W*vp1.height/vp1.width;
-  io=new IntersectionObserver(es=>es.forEach(e=>{ if(e.isIntersecting){io.unobserve(e.target);renderPage(e.target,doc)} }),{root:box,rootMargin:'800px 0px'});
+  io&&io.disconnect(); const inn=$('#pgin'); inn.innerHTML='';
+  const p1=await doc.getPage(1); const vp1=p1.getViewport({scale:1}); baseRatio=vp1.height/vp1.width;
+  const fit=Math.min(box.clientWidth-12, 980);
+  const W=fit*zoom, H=W*baseRatio;
+  inn.style.width=Math.max(box.clientWidth,W+12)+'px';
+  $('#vz').textContent=Math.round(zoom*100)+'%';
+  io=new IntersectionObserver(es=>es.forEach(e=>{ if(e.isIntersecting){renderPage(e.target,doc)} else {const c=e.target.querySelector('canvas'); if(c)c.remove(); e.target.dataset.r=''} }),{root:box,rootMargin:'1500px 0px'});
   for(let i=1;i<=doc.numPages;i++){
     const d=document.createElement('div'); d.className='pg'; d.dataset.n=i; d.style.width=W+'px'; d.style.height=H+'px';
-    d.innerHTML=`<span class="pgn">${i} / ${doc.numPages}</span>`; box.appendChild(d); io.observe(d);
+    d.innerHTML=`<span class="pgn">${i}</span>`; inn.appendChild(d); io.observe(d);
   }
 }
 async function renderPage(el,doc){
+  if(el.dataset.r) return; el.dataset.r='1';
   const p=await doc.getPage(+el.dataset.n); const W=parseFloat(el.style.width);
-  const base=p.getViewport({scale:1}); const dpr=Math.min(window.devicePixelRatio||1,2);
+  const base=p.getViewport({scale:1}); const dpr=Math.min(Math.max(window.devicePixelRatio||1,1.5),2.5);
   const vp=p.getViewport({scale:W/base.width*dpr});
   const c=document.createElement('canvas'); c.width=vp.width; c.height=vp.height;
   await p.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;
-  if(doc===curDoc) el.prepend(c);
+  if(doc===curDoc && el.dataset.r) el.prepend(c);
+}
+function pinch(box){
+  let d0=0,z0=1,sc=1; const inn=()=>$('#pgin');
+  const dist=t=>Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY);
+  box.addEventListener('touchstart',e=>{ if(e.touches.length===2){d0=dist(e.touches);z0=zoom;sc=1} },{passive:true});
+  box.addEventListener('touchmove',e=>{ if(e.touches.length===2&&d0){ e.preventDefault(); sc=Math.min(ZMAX/z0,Math.max(ZMIN/z0,dist(e.touches)/d0)); inn().style.transformOrigin='50% '+(box.scrollTop+box.clientHeight/2)+'px'; inn().style.transform='scale('+sc+')'; } },{passive:false});
+  box.addEventListener('touchend',e=>{ if(d0&&e.touches.length<2){ const z=z0*sc; d0=0; inn().style.transform=''; setZoom(z) } },{passive:true});
 }
 
 /* ---------- admin ---------- */
