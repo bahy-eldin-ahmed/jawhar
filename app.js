@@ -175,7 +175,7 @@ let zoom=1, curDoc=null, io=null, curPage=1, baseRatio=1.414;
 const ZMIN=.5, ZMAX=4;
 async function readFile(f,s){
   const v=document.createElement('div'); v.id='viewer';
-  v.innerHTML=`<div class="vt"><button id="vx" aria-label="إغلاق">✕</button><button id="vd" aria-label="الوضع الليلي" title="الوضع الليلي">🌙</button><button id="vs" aria-label="وضع القراءة" title="وضع القراءة">📖</button><button id="vf" aria-label="ملء الشاشة" title="ملء الشاشة">⛶</button><div class="tt">${esc(f.title)}<small>${esc(s.t)}</small></div></div>
+  v.innerHTML=`<div class="vt"><button id="vx" aria-label="إغلاق">✕</button><button id="vd" aria-label="الوضع الليلي" title="الوضع الليلي">🌙</button><button id="vs" aria-label="وضع القراءة" title="وضع القراءة">📖</button><button id="vf" aria-label="ملء الشاشة" title="ملء الشاشة"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button><div class="tt">${esc(f.title)}<small>${esc(s.t)}</small></div></div>
   <div id="pages"><div id="pgin"><div class="vload">جارٍ التحميل…</div></div></div>
   <div class="vb"><span class="hint">اسحب بإصبعين للتكبير والتصغير</span><span class="sp"></span><button id="vn" aria-label="التالي">‹</button><span class="pgi"><input id="vi" type="number" min="1" inputmode="numeric" value="1"><span id="vt2">/ …</span></span><button id="vv" aria-label="السابق">›</button></div>`;
   document.body.appendChild(v);
