@@ -99,10 +99,15 @@ async function downloadFile(f,s,btn){
   btn.disabled=true;
   try{
     const name=(s.t+' - '+f.title+'.pdf').replace(/[\\/:*?"<>|]/g,'');
-    const u=await signed(f.path,name);
+    const u=await signed(f.path);
+    toast('جارٍ التنزيل...');
+    const resp=await fetch(u); if(!resp.ok) throw new Error('x');
+    const blob=await resp.blob();
     logEvent(f.id,'download');
-    const a=document.createElement('a'); a.href=u; a.download=name; document.body.appendChild(a); a.click(); a.remove();
-    toast('بدأ التنزيل');
+    const bu=URL.createObjectURL(blob);
+    const a=document.createElement('a'); a.href=bu; a.download=name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(()=>URL.revokeObjectURL(bu),60000);
+    toast('تم التنزيل');
   }catch(e){toast('تعذر التنزيل')}
   btn.disabled=false;
 }
