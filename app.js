@@ -29,7 +29,7 @@ function authView(mode='in'){
   <div class="tabs"><button id="tin" class="${mode==='in'?'on':''}">تسجيل الدخول</button><button id="tup" class="${mode==='up'?'on':''}">حساب جديد</button></div>
   <div class="card">
    ${mode==='up'?`<label>الاسم</label><input id="nm" type="text" autocomplete="name" maxlength="60">`:''}
-   <label>اسم المستخدم (حروف إنجليزية وأرقام)</label><input id="un" class="ltr" type="text" autocomplete="username" autocapitalize="none" maxlength="20">
+   <label>اسم المستخدم (حروف إنجليزية وأرقام)</label><input id="un" class="ltr" type="text" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" inputmode="email" lang="en" dir="ltr" maxlength="30"><div class="err" id="eu"></div>
    <label>كلمة المرور (٦ أحرف على الأقل)</label><input id="pw" class="ltr" type="password" autocomplete="${mode==='up'?'new-password':'current-password'}">
    <div class="err" id="er"></div>
    <button class="btn p" id="go" style="width:100%;margin-top:6px">${mode==='up'?'إنشاء الحساب':'دخول'}</button>
@@ -39,9 +39,11 @@ function authView(mode='in'){
   <div class="credit">فكرة وإشراف: بهي الدين | Bahy El Din</div></div>`;
   $('#tin').onclick=()=>authView('in'); $('#tup').onclick=()=>authView('up');
   const go=async()=>{
-    const un=$('#un').value.trim().toLowerCase(), pw=$('#pw').value, er=$('#er');
-    er.textContent='';
-    if(!/^[a-z0-9_]{3,20}$/.test(un)){er.textContent='اسم المستخدم: ٣ إلى ٢٠ حرفًا إنجليزيًا أو رقمًا أو _';return}
+    const raw=$('#un').value, er=$('#er'), eu=$('#eu');
+    const un=raw.replace(/[\u0660-\u0669]/g,c=>c.charCodeAt(0)-0x660).replace(/[\u06F0-\u06F9]/g,c=>c.charCodeAt(0)-0x6F0).replace(/@.*$/,'').replace(/[\s\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g,'').toLowerCase(), pw=$('#pw').value;
+    er.textContent=''; eu.textContent='';
+    if(/[\u0600-\u06FF]/.test(un)){eu.textContent='غيّر لوحة المفاتيح للإنجليزية: اسم المستخدم حروف إنجليزية وأرقام فقط';$('#un').focus();return}
+    if(!/^[a-z0-9_]{3,20}$/.test(un)){eu.textContent='اسم المستخدم: ٣ إلى ٢٠ حرفًا إنجليزيًا أو رقمًا أو _ (بدون مسافات أو رموز)';$('#un').focus();return}
     if(pw.length<6){er.textContent='كلمة المرور قصيرة';return}
     const email=un+'@jawhar.app'; $('#go').disabled=true;
     let r;
