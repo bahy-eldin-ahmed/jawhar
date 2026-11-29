@@ -110,12 +110,13 @@ function homeView(){
      return n?`<button class="subj" data-k="${s.k}"><span class="t">${esc(s.t)}</span><span class="c">${n} ملفات</span></button>`
              :`<div class="subj soon"><span class="t">${esc(s.t)}</span><span class="c">قريبًا</span></div>`}).join('')}
    <div class="card rate" id="rate"><div class="rt">قيّم جوهر</div><div class="stars" id="stars"><button data-s="1" aria-label="1 نجوم">★</button><button data-s="2" aria-label="2 نجوم">★</button><button data-s="3" aria-label="3 نجوم">★</button><button data-s="4" aria-label="4 نجوم">★</button><button data-s="5" aria-label="5 نجوم">★</button></div><textarea id="rc" rows="2" maxlength="1000" placeholder="رأيك أو تعليقك (اختياري)"></textarea><button class="btn p" id="rsave" style="width:100%;margin-top:8px">حفظ التقييم</button><div class="mh" id="rmsg"></div></div>
+   <button class="subj" id="resb"><span class="t">نتائجي في الامتحانات<small>كل محاولاتك ودرجاتها</small></span></button>
    <button class="subj" id="msgb"><span class="t">رسائلي وشكاواي<small>أرسل شكوى أو مشكلة أو اقتراح وشاهد رد الإدارة</small></span><span class="c" id="msgc"></span></button>
    <div class="credit">فكرة وإشراف: بهي الدين | Bahy El Din</div></div>`;
   app.querySelectorAll('.subj[data-k]').forEach(b=>b.onclick=()=>subjectView(b.dataset.k));
   $('#out').onclick=async()=>{try{await sb.auth.signOut()}catch(e){} localStorage.removeItem('jw_me');me=null;authView()};
   $('#dlb').onclick=downloadsView;
-  $('#msgb').onclick=messagesView;
+  $('#msgb').onclick=messagesView; $('#resb').onclick=myResultsView;
   (()=>{ let cur=0; const paint=()=>app.querySelectorAll('#stars button').forEach(b=>b.classList.toggle('on',+b.dataset.s<=cur));
     app.querySelectorAll('#stars button').forEach(b=>b.onclick=()=>{cur=+b.dataset.s;paint()});
     sb.from('ratings').select('stars,comment').eq('user_id',me.id).maybeSingle().then(r=>{ if(r.data){cur=r.data.stars;paint();$('#rc').value=r.data.comment||'';$('#rmsg').textContent='تقييمك الحالي محفوظ، ويمكنك تعديله'} }).catch(()=>{});
@@ -139,9 +140,71 @@ function subjectView(k){
      <button class="btn p" data-r="${f.id}">قراءة</button><button class="btn s" data-d="${f.id}">تنزيل</button></div>`).join('')||'<div class="notice">لا توجد ملفات في هذه المادة بعد، ستُضاف قريبًا إن شاء الله.</div>'}
    </div>`;
   $('#bk').onclick=homeView;
+  examCard(k,s);
   app.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>readFile(list.find(f=>f.id===b.dataset.r),s));
   app.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>downloadFile(list.find(f=>f.id===b.dataset.d),s,b));
   dlIds().then(ids=>app.querySelectorAll('[data-d]').forEach(b=>{ if(ids.has(b.dataset.d)){b.textContent='✓ محمّل';b.disabled=true} }));
+}
+
+/* ---------- exams (multiple choice, graded on the server) ---------- */
+const AR=n=>String(n).replace(/\d/g,d=>'٠١٢٣٤٥٦٧٨٩'[d]);
+async function examCard(k,s){
+  const w=app.querySelector('.wrap'); if(!w) return;
+  let ex=null,last=null;
+  try{
+    const r=await sb.from('exams').select('subject,title,questions').eq('subject',k).maybeSingle(); ex=r.data;
+    if(ex){ const q=await sb.from('exam_results').select('score,correct,total,created_at').eq('subject',k).eq('user_id',me.id).order('created_at',{ascending:false}).limit(1); last=(q.data||[])[0]||null }
+  }catch(e){}
+  if(!ex||!app.querySelector('.wrap')) return;
+  const n=(ex.questions||[]).length;
+  const d=document.createElement('div'); d.className='file exam';
+  d.innerHTML=`<div class="n">📝 ${esc(ex.title||'امتحان الكتاب')}<small style="display:block;font-weight:400;color:#667">${AR(n)} سؤالًا اختيار من متعدد · الدرجة من ١٠٠${last?' · آخر درجة: '+AR(last.score)+' / ١٠٠':''}</small></div><button class="btn p" id="exgo">${last?'إعادة الامتحان':'ابدأ الامتحان'}</button>`;
+  w.insertBefore(d,w.firstChild); $('#exgo').onclick=()=>examView(k,s,ex);
+}
+function examView(k,s,ex){
+  const Q=ex.questions||[], ans=new Array(Q.length).fill(null);
+  app.innerHTML=head(ex.title||'امتحان','<button id="bk">رجوع</button>')+`<div class="wrap">
+   <div class="notice small">اختر إجابة واحدة لكل سؤال. بعد التسليم تظهر درجتك من ١٠٠ مع الإجابات الصحيحة. يمكنك إعادة الامتحان لاحقًا.</div>
+   <div class="exprog" id="xp"></div>
+   ${Q.map((q,i)=>`<div class="card xq" id="xq${i}"><div class="xt"><b>${AR(i+1)}.</b> ${esc(q.q)}</div>${(q.o||[]).map((o,j)=>`<label class="xo"><input type="radio" name="q${i}" value="${j}"><span>${esc(o)}</span></label>`).join('')}</div>`).join('')}
+   <div class="err" id="xe"></div>
+   <button class="btn p" id="xs" style="width:100%;margin-bottom:24px">إنهاء وتسليم</button></div>`;
+  const prog=()=>{const c=ans.filter(a=>a!==null).length; $('#xp').textContent='أجبت عن '+AR(c)+' من '+AR(Q.length)};
+  prog();
+  $('#bk').onclick=()=>{ if(ans.some(a=>a!==null)&&!confirm('الخروج يلغي إجاباتك. متأكد؟'))return; subjectView(k) };
+  app.querySelectorAll('input[type=radio]').forEach(r=>r.onchange=()=>{ans[+r.name.slice(1)]=+r.value;prog()});
+  $('#xs').onclick=async()=>{
+    const left=ans.filter(a=>a===null).length;
+    if(left&&!confirm('لم تُجب عن '+AR(left)+' سؤال. تسليم الامتحان الآن؟'))return;
+    $('#xs').disabled=true; $('#xe').textContent='';
+    let r; try{ r=await sb.rpc('submit_exam',{p_subject:k,p_answers:ans}) }catch(e){ r={error:e} }
+    if(r.error||!r.data){ $('#xe').textContent='تعذر التسليم، تأكد من الاتصال وحاول مرة أخرى'; $('#xs').disabled=false; return }
+    examResult(k,s,ex,r.data);
+  };
+}
+function examResult(k,s,ex,res){
+  const Q=ex.questions||[], wrong=(res.review||[]).filter(x=>x.a!==x.k);
+  const col=res.score>=85?'#0f7b4f':res.score>=60?'#a77b12':'#a31616';
+  app.innerHTML=head('نتيجة الامتحان','<button id="bk">رجوع</button>')+`<div class="wrap">
+   <div class="card xres"><div class="xs" style="color:${col}">${AR(res.score)} <small>/ ١٠٠</small></div><div>${AR(res.correct)} إجابة صحيحة من ${AR(res.total)}</div></div>
+   <div class="row2"><button class="btn p" id="xr">إعادة الامتحان</button><button class="btn s" id="xb">رجوع للمادة</button></div>
+   <h2>${wrong.length?'الأسئلة التي أخطأت فيها أو تركتها':'ممتاز، كل الإجابات صحيحة'}</h2>
+   ${wrong.map(x=>{const q=Q[x.i]||{o:[]};return `<div class="card xq"><div class="xt"><b>${AR(x.i+1)}.</b> ${esc(q.q)}</div>
+     <div class="xw">${x.a===null?'لم تُجب':'إجابتك: '+esc(q.o[x.a])}</div><div class="xc">الصحيح: ${esc(q.o[x.k])}</div>${x.n?`<div class="xn">${esc(x.n)}</div>`:''}</div>`}).join('')}
+   </div>`;
+  $('#bk').onclick=()=>subjectView(k); $('#xb').onclick=()=>subjectView(k); $('#xr').onclick=()=>examView(k,s,ex);
+}
+async function myResultsView(){
+  app.innerHTML=head('نتائجي','<button id="bk">رجوع</button>')+'<div class="wrap"><div class="vload" style="color:#666">…</div></div>';
+  $('#bk').onclick=homeView;
+  let d=[],err=null; try{ const r=await sb.from('exam_results').select('subject,score,correct,total,created_at').eq('user_id',me.id).order('created_at',{ascending:false}); d=r.data||[]; err=r.error }catch(e){err=e}
+  $('.wrap').innerHTML=err?'<div class="notice">تعذر التحميل، حاول لاحقًا</div>':d.length?d.map(r=>`<div class="file"><div class="n">${esc((SUBJECTS.find(x=>x.k===r.subject)||{}).t||r.subject)}<small style="display:block;font-weight:400;color:#667">${fmt(r.created_at)}</small></div><b>${AR(r.score)} / ١٠٠</b><span style="color:#667">${AR(r.correct)}/${AR(r.total)}</span></div>`).join(''):'<div class="notice">لم تُجرِ أي امتحان بعد. ستجد الامتحان داخل كل مادة.</div>';
+}
+async function adminExams(){
+  const box=$('#xlist'); if(!box) return;
+  const {data,error}=await sb.from('exam_results').select('subject,score,correct,total,created_at,profiles(name,username)').order('created_at',{ascending:false}).limit(200);
+  if(error){box.innerHTML='<div class="notice small">تعذر التحميل</div>';return}
+  box.innerHTML=(data||[]).length?`<div class="tw"><table><tr><th>الاسم</th><th>المستخدم</th><th>المادة</th><th>الدرجة</th><th>التاريخ</th></tr>${data.map(r=>`<tr><td>${esc(r.profiles?r.profiles.name:'؟')}</td><td dir="ltr">${esc(r.profiles?r.profiles.username:'')}</td><td>${esc((SUBJECTS.find(x=>x.k===r.subject)||{}).t||r.subject)}</td><td>${r.score} / 100 (${r.correct}/${r.total})</td><td>${fmt(r.created_at)}</td></tr>`).join('')}</table></div>`:'<div class="notice small">لا توجد نتائج بعد</div>';
 }
 async function downloadsView(){
   app.innerHTML=head('التنزيلات','<button id="bk">رجوع</button>')+'<div class="wrap"><div class="vload" style="color:#666">…</div></div>';
@@ -353,6 +416,7 @@ async function adminView(){
    </div>
    <h2>التقييمات <span id="rcount"></span></h2><div id="rlist"><div class="vload" style="color:#666">…</div></div>
    <h2>الرسائل والشكاوى <span id="mcount"></span></h2><div id="mlist"><div class="vload" style="color:#666">…</div></div>
+   <h2>نتائج الامتحانات</h2><div id="xlist"><div class="vload" style="color:#666">…</div></div>
    <h2>رفع ملف جديد</h2>
    <div class="card">
     <label>المادة</label><select id="us">${SUBJECTS.map(s=>`<option value="${s.k}">${esc(s.t)}</option>`).join('')}</select>
@@ -370,7 +434,7 @@ async function adminView(){
    ${(st.people||[]).map(p=>`<tr><td>${esc(p.name)}</td><td dir="ltr">${esc(p.username)}</td><td>${fmt(p.created_at)}</td><td>${fmt(p.last_open)}</td><td>${p.opens}</td></tr>`).join('')||'<tr><td colspan=5>لا أحد بعد</td></tr>'}
    </table></div>
    <div class="notice small">رقم «المسجّلون» هو عدد الحسابات المنشأة، وهو أقرب رقم لعدد من استعمل التطبيق. عدد مرات تثبيت التطبيق على الهاتف لا يمكن قياسه بدقة.</div>`;
-  adminMessages(); adminRatings();
+  adminMessages(); adminRatings(); adminExams();
   app.querySelectorAll('[data-del]').forEach(b=>b.onclick=async()=>{
     if(!confirm('حذف الملف نهائيًا؟'))return;
     const f=files.find(x=>x.id===b.dataset.del);
