@@ -101,10 +101,20 @@ function homeView(){
    ${SUBJECTS.map(s=>{const n=files.filter(f=>f.subject===s.k).length;
      return n?`<button class="subj" data-k="${s.k}"><span class="t">${esc(s.t)}</span><span class="c">${n} ملفات</span></button>`
              :`<div class="subj soon"><span class="t">${esc(s.t)}</span><span class="c">قريبًا</span></div>`}).join('')}
+   <div class="card rate" id="rate"><div class="rt">قيّم جوهر</div><div class="stars" id="stars"><button data-s="1" aria-label="1 نجوم">★</button><button data-s="2" aria-label="2 نجوم">★</button><button data-s="3" aria-label="3 نجوم">★</button><button data-s="4" aria-label="4 نجوم">★</button><button data-s="5" aria-label="5 نجوم">★</button></div><textarea id="rc" rows="2" maxlength="1000" placeholder="رأيك أو تعليقك (اختياري)"></textarea><button class="btn p" id="rsave" style="width:100%;margin-top:8px">حفظ التقييم</button><div class="mh" id="rmsg"></div></div>
+   <button class="subj" id="msgb"><span class="t">رسائلي وشكاواي<small>أرسل شكوى أو مشكلة أو اقتراح وشاهد رد الإدارة</small></span><span class="c" id="msgc"></span></button>
    <div class="credit">فكرة وإشراف: بهي الدين | Bahy El Din</div></div>`;
   app.querySelectorAll('.subj[data-k]').forEach(b=>b.onclick=()=>subjectView(b.dataset.k));
   $('#out').onclick=async()=>{try{await sb.auth.signOut()}catch(e){} localStorage.removeItem('jw_me');me=null;authView()};
   $('#dlb').onclick=downloadsView;
+  $('#msgb').onclick=messagesView;
+  (()=>{ let cur=0; const paint=()=>app.querySelectorAll('#stars button').forEach(b=>b.classList.toggle('on',+b.dataset.s<=cur));
+    app.querySelectorAll('#stars button').forEach(b=>b.onclick=()=>{cur=+b.dataset.s;paint()});
+    sb.from('ratings').select('stars,comment').eq('user_id',me.id).maybeSingle().then(r=>{ if(r.data){cur=r.data.stars;paint();$('#rc').value=r.data.comment||'';$('#rmsg').textContent='تقييمك الحالي محفوظ، ويمكنك تعديله'} }).catch(()=>{});
+    $('#rsave').onclick=async()=>{ if(!cur){toast('اختر عدد النجوم أولًا');return}
+      const r=await sb.from('ratings').upsert({user_id:me.id,stars:cur,comment:$('#rc').value.trim()||null,updated_at:new Date().toISOString()},{onConflict:'user_id'});
+      if(r.error){toast('تعذر حفظ التقييم');return} toast('شكرًا لتقييمك'); $('#rmsg').textContent='تم حفظ تقييمك' }; })();
+  (async()=>{ try{ const seen=lsget('jw_seen_'+me.id,0); const {data}=await sb.from('messages').select('replied_at').not('reply','is',null); const n=(data||[]).filter(m=>new Date(m.replied_at).getTime()>seen).length; const e=$('#msgc'); if(e&&n){e.textContent=n+' رد جديد';e.style.color='#a05a00';e.style.fontWeight='700'} }catch(e){} })();
   if($('#cont')) $('#cont').onclick=()=>{const l=lsget(lastKey(),null);const f=files.find(x=>x.id===l.fid);const s=SUBJECTS.find(x=>x.k===f.subject)||{t:l.sname};readFile(f,s)};
   $('#srch').oninput=e=>{const q=e.target.value.trim(); const r=$('#sres');
     if(!q){r.innerHTML='';return}
@@ -165,13 +175,19 @@ let zoom=1, curDoc=null, io=null, curPage=1, baseRatio=1.414;
 const ZMIN=.5, ZMAX=4;
 async function readFile(f,s){
   const v=document.createElement('div'); v.id='viewer';
-  v.innerHTML=`<div class="vt"><button id="vx" aria-label="إغلاق">✕</button><button id="vd" aria-label="الوضع الليلي" title="الوضع الليلي">🌙</button><div class="tt">${esc(f.title)}<small>${esc(s.t)}</small></div></div>
+  v.innerHTML=`<div class="vt"><button id="vx" aria-label="إغلاق">✕</button><button id="vd" aria-label="الوضع الليلي" title="الوضع الليلي">🌙</button><button id="vf" aria-label="ملء الشاشة" title="ملء الشاشة">⛶</button><div class="tt">${esc(f.title)}<small>${esc(s.t)}</small></div></div>
   <div id="pages"><div id="pgin"><div class="vload">جارٍ التحميل…</div></div></div>
   <div class="vb"><span class="hint">اسحب بإصبعين للتكبير والتصغير</span><span class="sp"></span><button id="vn" aria-label="التالي">‹</button><span class="pgi"><input id="vi" type="number" min="1" inputmode="numeric" value="1"><span id="vt2">/ …</span></span><button id="vv" aria-label="السابق">›</button></div>`;
   document.body.appendChild(v);
   curFile={f,s}; if(lsget('jw_dark',false)) v.classList.add('dark');
   $('#vd').onclick=()=>{v.classList.toggle('dark');lsset('jw_dark',v.classList.contains('dark'))};
-  $('#vx').onclick=()=>{saveNow();io&&io.disconnect();curDoc&&curDoc.destroy();curDoc=null;v.remove()};
+  const xb=document.createElement('button'); xb.id='vfx'; xb.textContent='✕ خروج من ملء الشاشة'; v.appendChild(xb);
+  const fsOn=async()=>{ v.classList.add('immersive'); try{ const el=document.documentElement; const rf=el.requestFullscreen||el.webkitRequestFullscreen; if(rf) await rf.call(el) }catch(e){} };
+  const fsOff=()=>{ v.classList.remove('immersive'); try{ if(document.fullscreenElement||document.webkitFullscreenElement){ (document.exitFullscreen||document.webkitExitFullscreen).call(document) } }catch(e){} };
+  $('#vf').onclick=()=>v.classList.contains('immersive')?fsOff():fsOn(); xb.onclick=fsOff;
+  const fsch=()=>{ if(!document.fullscreenElement&&!document.webkitFullscreenElement&&v.classList.contains('immersive')&&v.dataset.nat==='1'){ v.classList.remove('immersive') } if(document.fullscreenElement||document.webkitFullscreenElement) v.dataset.nat='1'; };
+  document.addEventListener('fullscreenchange',fsch); document.addEventListener('webkitfullscreenchange',fsch);
+  $('#vx').onclick=()=>{saveNow();fsOff();document.removeEventListener('fullscreenchange',fsch);document.removeEventListener('webkitfullscreenchange',fsch);io&&io.disconnect();curDoc&&curDoc.destroy();curDoc=null;v.remove()};
   try{
     let buf=null;
     try{ const rec=await dlGet(f.id); if(rec&&rec.blob){ buf=await rec.blob.arrayBuffer(); logEvent(f.id,'read') } }catch(e){}
@@ -251,6 +267,64 @@ function pinch(box){
   box.addEventListener('wheel',e=>{ if(e.ctrlKey){ e.preventDefault(); setZoom(zoom*(e.deltaY<0?1.15:1/1.15),anchor(e.clientX,e.clientY)) } },{passive:false});
 }
 
+
+/* ---------- messages / complaints ---------- */
+async function messagesView(){
+  app.innerHTML=head('رسائلي','<button id="bk">رجوع</button>')+`<div class="wrap">
+   <div class="notice small">اكتب شكوى أو مشكلة أو اقتراح. تصل إلى الإدارة فقط، ويظهر ردها هنا، ولا يراها أي مستخدم آخر.</div>
+   <div class="card"><label>رسالتك</label><textarea id="mb" maxlength="2000" rows="4" placeholder="اكتب رسالتك هنا…"></textarea>
+   <div class="err" id="merr"></div><button class="btn p" id="ms" style="width:100%">إرسال</button></div>
+   <h2>رسائلي</h2><div id="ml"><div class="vload" style="color:#666">جارٍ التحميل…</div></div></div>`;
+  $('#bk').onclick=homeView;
+  const draw=async()=>{
+    const {data,error}=await sb.from('messages').select('*').order('created_at',{ascending:false});
+    const ml=$('#ml'); if(!ml)return;
+    if(error){ml.innerHTML='<div class="notice small">تعذر تحميل الرسائل، تأكد من الاتصال</div>';return}
+    ml.innerHTML=(data||[]).map(m=>`<div class="card msg"><div class="mh">${fmt(m.created_at)}</div><div class="mt">${esc(m.body)}</div>
+      ${m.reply?`<div class="mr"><b>رد الإدارة</b> <span class="mh">${fmt(m.replied_at)}</span><div class="mt">${esc(m.reply)}</div></div>`:'<div class="mh">بانتظار الرد…</div>'}</div>`).join('')||'<div class="notice small">لا توجد رسائل بعد</div>';
+    lsset('jw_seen_'+me.id,Date.now());
+  };
+  $('#ms').onclick=async()=>{
+    const b=$('#mb').value.trim(), er=$('#merr'); er.textContent='';
+    if(!b){er.textContent='اكتب رسالتك أولًا';return}
+    if(!navigator.onLine){er.textContent='لا يوجد اتصال بالإنترنت';return}
+    $('#ms').disabled=true;
+    const r=await sb.from('messages').insert({body:b});
+    $('#ms').disabled=false;
+    if(r.error){er.textContent='تعذر الإرسال، حاول مرة أخرى';return}
+    $('#mb').value=''; toast('تم إرسال رسالتك إلى الإدارة'); draw();
+  };
+  draw();
+}
+async function adminRatings(){
+  const box=$('#rlist'); if(!box)return;
+  const {data,error}=await sb.from('ratings').select('*, profiles(name,username)').order('updated_at',{ascending:false});
+  if(error){box.innerHTML='<div class="notice small">تعذر تحميل التقييمات</div>';return}
+  const n=(data||[]).length, avg=n?(data.reduce((s,r)=>s+r.stars,0)/n):0;
+  $('#rcount').textContent=n?`(المتوسط ${avg.toFixed(1)} من 5، العدد ${n})`:'';
+  const st=k=>'★'.repeat(k)+'☆'.repeat(5-k);
+  box.innerHTML=n?`<div class="tw"><table><tr><th>الاسم</th><th>التقييم</th><th>التعليق</th><th>التاريخ</th></tr>${data.map(r=>`<tr><td>${esc(r.profiles?r.profiles.name:'؟')}</td><td style="color:#c8a04a;white-space:nowrap">${st(r.stars)}</td><td>${esc(r.comment||'')}</td><td>${fmt(r.updated_at)}</td></tr>`).join('')}</table></div>`:'<div class="notice small">لا توجد تقييمات بعد</div>';
+}
+async function adminMessages(){
+  const box=$('#mlist'); if(!box)return;
+  const {data,error}=await sb.from('messages').select('*, profiles(name,username)').order('created_at',{ascending:false});
+  if(error){box.innerHTML='<div class="notice small">تعذر تحميل الرسائل</div>';return}
+  const unread=(data||[]).filter(m=>!m.is_read).length; $('#mcount').textContent=unread?`(${unread} غير مقروءة)`:'';
+  box.innerHTML=(data||[]).map(m=>`<div class="card msg ${m.is_read?'':'unread'}"><div class="mh"><b>${esc(m.profiles?m.profiles.name:'؟')}</b> <span dir="ltr">@${esc(m.profiles?m.profiles.username:'')}</span> · ${fmt(m.created_at)}</div>
+    <div class="mt">${esc(m.body)}</div>
+    ${m.reply?`<div class="mr"><b>ردّك</b> <span class="mh">${fmt(m.replied_at)}</span><div class="mt">${esc(m.reply)}</div></div>`:''}
+    <textarea data-rt="${m.id}" rows="2" maxlength="2000" placeholder="${m.reply?'تعديل الرد…':'اكتب الرد…'}">${m.reply?esc(m.reply):''}</textarea>
+    <div class="mact"><button class="btn p" data-rs="${m.id}">${m.reply?'تحديث الرد':'إرسال الرد'}</button>
+    <button class="btn s" data-rd="${m.id}" data-v="${m.is_read?0:1}">${m.is_read?'تعليم كغير مقروء':'تعليم كمقروء'}</button>
+    <button class="btn d" data-rx="${m.id}">حذف</button></div></div>`).join('')||'<div class="notice small">لا توجد رسائل</div>';
+  box.querySelectorAll('[data-rs]').forEach(b=>b.onclick=async()=>{
+    const t=box.querySelector(`[data-rt="${b.dataset.rs}"]`).value.trim(); if(!t){toast('اكتب الرد أولًا');return}
+    const r=await sb.from('messages').update({reply:t,replied_at:new Date().toISOString(),is_read:true}).eq('id',b.dataset.rs);
+    toast(r.error?'تعذر إرسال الرد':'تم إرسال الرد'); adminMessages();
+  });
+  box.querySelectorAll('[data-rd]').forEach(b=>b.onclick=async()=>{ await sb.from('messages').update({is_read:b.dataset.v==='1'}).eq('id',b.dataset.rd); adminMessages() });
+  box.querySelectorAll('[data-rx]').forEach(b=>b.onclick=async()=>{ if(!confirm('حذف الرسالة نهائيًا؟'))return; await sb.from('messages').delete().eq('id',b.dataset.rx); adminMessages() });
+}
 /* ---------- admin ---------- */
 async function adminView(){
   app.innerHTML=head('الإدارة','<button id="bk">رجوع</button>')+'<div class="wrap"><div class="vload" style="color:#666">جارٍ التحميل…</div></div>';
@@ -267,6 +341,8 @@ async function adminView(){
     <div class="stat"><b>${st.downloads}</b><span>تنزيلات الملفات</span></div>
     <div class="stat"><b>${st.reads}</b><span>مرات القراءة</span></div>
    </div>
+   <h2>التقييمات <span id="rcount"></span></h2><div id="rlist"><div class="vload" style="color:#666">…</div></div>
+   <h2>الرسائل والشكاوى <span id="mcount"></span></h2><div id="mlist"><div class="vload" style="color:#666">…</div></div>
    <h2>رفع ملف جديد</h2>
    <div class="card">
     <label>المادة</label><select id="us">${SUBJECTS.map(s=>`<option value="${s.k}">${esc(s.t)}</option>`).join('')}</select>
@@ -284,6 +360,7 @@ async function adminView(){
    ${(st.people||[]).map(p=>`<tr><td>${esc(p.name)}</td><td dir="ltr">${esc(p.username)}</td><td>${fmt(p.created_at)}</td><td>${fmt(p.last_open)}</td><td>${p.opens}</td></tr>`).join('')||'<tr><td colspan=5>لا أحد بعد</td></tr>'}
    </table></div>
    <div class="notice small">رقم «المسجّلون» هو عدد الحسابات المنشأة، وهو أقرب رقم لعدد من استعمل التطبيق. عدد مرات تثبيت التطبيق على الهاتف لا يمكن قياسه بدقة.</div>`;
+  adminMessages(); adminRatings();
   app.querySelectorAll('[data-del]').forEach(b=>b.onclick=async()=>{
     if(!confirm('حذف الملف نهائيًا؟'))return;
     const f=files.find(x=>x.id===b.dataset.del);
