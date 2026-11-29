@@ -34,6 +34,7 @@ function authView(mode='in'){
    <div class="err" id="er"></div>
    <button class="btn p" id="go" style="width:100%;margin-top:6px">${mode==='up'?'إنشاء الحساب':'دخول'}</button>
   </div>
+  ${mode==='in'?'<div class="notice small">نسيت كلمة المرور؟ لا يوجد استرجاع تلقائي (التسجيل بدون بريد إلكتروني). تواصل مع بهي الدين لإعادة ضبطها، أو أنشئ حسابًا جديدًا باسم مستخدم آخر.</div>':''}
   <div class="notice small">${RECORD_NOTICE}</div>
   <div class="credit">فكرة وإشراف: بهي الدين | Bahy El Din</div></div>`;
   $('#tin').onclick=()=>authView('in'); $('#tup').onclick=()=>authView('up');
@@ -44,14 +45,19 @@ function authView(mode='in'){
     if(pw.length<6){er.textContent='كلمة المرور قصيرة';return}
     const email=un+'@jawhar.app'; $('#go').disabled=true;
     let r;
+    if(!navigator.onLine){er.textContent='لا يوجد اتصال بالإنترنت، حاول مرة أخرى';$('#go').disabled=false;return}
+    try{
     if(mode==='up'){
       const nm=$('#nm').value.trim(); if(nm.length<2){er.textContent='اكتب اسمك';$('#go').disabled=false;return}
       r=await sb.auth.signUp({email,password:pw,options:{data:{name:nm}}});
       if(r.error&&/registered|exists/i.test(r.error.message)) r.error.message='اسم المستخدم مستخدم، اختر غيره';
     } else {
       r=await sb.auth.signInWithPassword({email,password:pw});
-      if(r.error) r.error.message='اسم المستخدم أو كلمة المرور غير صحيحة';
+      if(r.error) r.error.message=/invalid|credentials/i.test(r.error.message)?'اسم المستخدم أو كلمة المرور غير صحيحة':'تعذر الدخول الآن، حاول بعد قليل';
     }
+    }catch(e){ r={error:{message:'تعذر الاتصال بالخادم، حاول مرة أخرى'}} }
+    if(mode==='up'&&r.error&&!/مستخدم/.test(r.error.message)) r.error.message=/password/i.test(r.error.message)?'كلمة المرور ضعيفة، اختر غيرها':/rate|too many|limit/i.test(r.error.message)?'محاولات كثيرة، انتظر قليلًا ثم حاول':'تعذر إنشاء الحساب، حاول مرة أخرى';
+    if(mode==='up'&&!r.error&&!(r.data&&r.data.session)){ r.error={message:'تم إنشاء الحساب، سجّل الدخول الآن'} }
     $('#go').disabled=false;
     if(r.error){er.textContent=r.error.message;return}
     boot();
@@ -128,7 +134,7 @@ function subjectView(k){
   const s=SUBJECTS.find(x=>x.k===k), list=files.filter(f=>f.subject===k);
   app.innerHTML = head(s.t,'<button id="bk">رجوع</button>')+`<div class="wrap">
    ${list.map(f=>`<div class="file"><div class="n">${esc(f.title)}</div>
-     <button class="btn p" data-r="${f.id}">قراءة</button><button class="btn s" data-d="${f.id}">تنزيل</button></div>`).join('')}
+     <button class="btn p" data-r="${f.id}">قراءة</button><button class="btn s" data-d="${f.id}">تنزيل</button></div>`).join('')||'<div class="notice">لا توجد ملفات في هذه المادة بعد، ستُضاف قريبًا إن شاء الله.</div>'}
    </div>`;
   $('#bk').onclick=homeView;
   app.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>readFile(list.find(f=>f.id===b.dataset.r),s));
