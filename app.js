@@ -484,5 +484,9 @@ async function boot(){
   if(navigator.onLine && !sessionStorage.getItem('touched')){ sessionStorage.setItem('touched','1'); try{sb.rpc('touch')}catch(e){} }
   await loadFiles(); homeView();
 }
-if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
+if('serviceWorker' in navigator){
+  const hadCtl=!!navigator.serviceWorker.controller; let rl=false;
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{ if(hadCtl&&!rl&&!document.querySelector('.xq,#pages')){rl=true;location.reload()} });
+  navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>{ r.update().catch(()=>{}); document.addEventListener('visibilitychange',()=>{ if(!document.hidden) r.update().catch(()=>{}) }) }).catch(()=>{});
+}
 boot();
