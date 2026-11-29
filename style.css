@@ -109,3 +109,5 @@ h2{color:var(--navy);border-right:4px solid var(--gold);padding-right:10px}
 #viewer.dark .pg{background:#111}
 #viewer.dark #pages{background:#0b0f0e}
 #viewer .vt #vd{font-size:18px}
+.vb .hint{color:#cfe3df;font-size:12px}
+#pages{touch-action:pan-x pan-y;-webkit-overflow-scrolling:touch}
