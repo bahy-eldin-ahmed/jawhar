@@ -219,7 +219,13 @@ async function adminExams(){
   const box=$('#xlist'); if(!box) return;
   const {data,error}=await sb.from('exam_results').select('subject,score,correct,total,hints_used,created_at,profiles(name,username)').order('created_at',{ascending:false}).limit(200);
   if(error){box.innerHTML='<div class="notice small">تعذر التحميل</div>';return}
-  box.innerHTML=(data||[]).length?`<div class="tw"><table><tr><th>الاسم</th><th>المستخدم</th><th>المادة</th><th>الدرجة</th><th>تلميحات</th><th>التاريخ</th></tr>${data.map(r=>`<tr><td>${esc(r.profiles?r.profiles.name:'؟')}</td><td dir="ltr">${esc(r.profiles?r.profiles.username:'')}</td><td>${esc((SUBJECTS.find(x=>x.k===r.subject)||{}).t||r.subject)}</td><td>${r.score} / 100 (${r.correct}/${r.total})</td><td>${r.hints_used||0}</td><td>${fmt(r.created_at)}</td></tr>`).join('')}</table></div>`:'<div class="notice small">لا توجد نتائج بعد</div>';
+  let sum='';
+  try{ const a=await sb.from('exam_results').select('user_id,subject,score').limit(10000); const by={};
+    (a.data||[]).forEach(r=>{const o=by[r.subject]||(by[r.subject]={u:new Set(),n:0,t:0});o.u.add(r.user_id);o.n++;o.t+=r.score});
+    const ks=Object.keys(by);
+    sum=ks.length?`<div class="tw"><table><tr><th>الامتحان</th><th>عدد الطلاب</th><th>عدد المحاولات</th><th>متوسط الدرجة</th></tr>${ks.map(k=>`<tr><td>${esc((SUBJECTS.find(x=>x.k===k)||{}).t||k)}</td><td>${by[k].u.size}</td><td>${by[k].n}</td><td>${Math.round(by[k].t/by[k].n)} / 100</td></tr>`).join('')}</table></div>`:'';
+  }catch(e){}
+  box.innerHTML=sum+(data||[]).length?`<div class="tw"><table><tr><th>الاسم</th><th>المستخدم</th><th>المادة</th><th>الدرجة</th><th>تلميحات</th><th>التاريخ</th></tr>${data.map(r=>`<tr><td>${esc(r.profiles?r.profiles.name:'؟')}</td><td dir="ltr">${esc(r.profiles?r.profiles.username:'')}</td><td>${esc((SUBJECTS.find(x=>x.k===r.subject)||{}).t||r.subject)}</td><td>${r.score} / 100 (${r.correct}/${r.total})</td><td>${r.hints_used||0}</td><td>${fmt(r.created_at)}</td></tr>`).join('')}</table></div>`:'<div class="notice small">لا توجد نتائج بعد</div>';
 }
 async function pubRatings(){
   const box=$('#pubr'); if(!box) return;
