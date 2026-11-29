@@ -208,7 +208,7 @@ async function layoutPages(){
   const p1=await doc.getPage(1); const vp1=p1.getViewport({scale:1}); baseRatio=vp1.height/vp1.width;
   const fit=Math.min(box.clientWidth-12, 980);
   const W=fit*zoom, H=W*baseRatio;
-  inn.style.width=Math.max(box.clientWidth,W+12)+'px';
+  inn.style.width=(W+12>box.clientWidth+1)?(W+12)+'px':'100%';
   io=new IntersectionObserver(es=>es.forEach(e=>{ if(e.isIntersecting){renderPage(e.target,doc)} else {const c=e.target.querySelector('canvas'); if(c)c.remove(); e.target.dataset.r=''} }),{root:box,rootMargin:'1500px 0px'});
   for(let i=1;i<=doc.numPages;i++){
     const d=document.createElement('div'); d.className='pg'; d.dataset.n=i; d.style.width=W+'px'; d.style.height=H+'px';
