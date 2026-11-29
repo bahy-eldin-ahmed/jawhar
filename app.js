@@ -96,7 +96,6 @@ function hadithCard(){
 function homeView(){
   const topBtns = (me.is_admin?'<button id="adm">الإدارة</button>':'')+'<button id="out">خروج</button>';
   app.innerHTML = head('جوهر', topBtns)+`<div class="wrap">
-   ${hadithCard()}
    <div class="notice">${FILES_NOTICE}</div>
    <div class="notice small">${RECORD_NOTICE}</div>
    ${(()=>{const l=lsget(lastKey(),null); if(!l||!files.find(x=>x.id===l.fid))return ''; const p=lsget(posKey(l.fid),1); return `<button class="subj cont" id="cont"><span class="t">متابعة القراءة<small>${esc(l.sname)} - ${esc(l.title)}${p>1?' (صفحة '+p+')':''}</small></span></button>`})()}
