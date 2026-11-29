@@ -175,12 +175,14 @@ let zoom=1, curDoc=null, io=null, curPage=1, baseRatio=1.414;
 const ZMIN=.5, ZMAX=4;
 async function readFile(f,s){
   const v=document.createElement('div'); v.id='viewer';
-  v.innerHTML=`<div class="vt"><button id="vx" aria-label="إغلاق">✕</button><button id="vd" aria-label="الوضع الليلي" title="الوضع الليلي">🌙</button><button id="vf" aria-label="ملء الشاشة" title="ملء الشاشة">⛶</button><div class="tt">${esc(f.title)}<small>${esc(s.t)}</small></div></div>
+  v.innerHTML=`<div class="vt"><button id="vx" aria-label="إغلاق">✕</button><button id="vd" aria-label="الوضع الليلي" title="الوضع الليلي">🌙</button><button id="vs" aria-label="وضع القراءة" title="وضع القراءة">📖</button><button id="vf" aria-label="ملء الشاشة" title="ملء الشاشة">⛶</button><div class="tt">${esc(f.title)}<small>${esc(s.t)}</small></div></div>
   <div id="pages"><div id="pgin"><div class="vload">جارٍ التحميل…</div></div></div>
   <div class="vb"><span class="hint">اسحب بإصبعين للتكبير والتصغير</span><span class="sp"></span><button id="vn" aria-label="التالي">‹</button><span class="pgi"><input id="vi" type="number" min="1" inputmode="numeric" value="1"><span id="vt2">/ …</span></span><button id="vv" aria-label="السابق">›</button></div>`;
   document.body.appendChild(v);
   curFile={f,s}; if(lsget('jw_dark',false)) v.classList.add('dark');
-  $('#vd').onclick=()=>{v.classList.toggle('dark');lsset('jw_dark',v.classList.contains('dark'))};
+  if(lsget('jw_sepia',false)&&!v.classList.contains('dark')) v.classList.add('sepia');
+  $('#vs').onclick=()=>{v.classList.toggle('sepia'); const on=v.classList.contains('sepia'); if(on){v.classList.remove('dark');lsset('jw_dark',false)} lsset('jw_sepia',on); toast(on?'وضع القراءة: لون ورقي مريح للعين':'تم إيقاف وضع القراءة')};
+  $('#vd').onclick=()=>{v.classList.toggle('dark');v.classList.remove('sepia');lsset('jw_sepia',false);lsset('jw_dark',v.classList.contains('dark'))};
   const xb=document.createElement('button'); xb.id='vfx'; xb.textContent='✕ خروج من ملء الشاشة'; v.appendChild(xb);
   const fsOn=async()=>{ v.classList.add('immersive'); try{ const el=document.documentElement; const rf=el.requestFullscreen||el.webkitRequestFullscreen; if(rf) await rf.call(el) }catch(e){} };
   const fsOff=()=>{ v.classList.remove('immersive'); try{ if(document.fullscreenElement||document.webkitFullscreenElement){ (document.exitFullscreen||document.webkitExitFullscreen).call(document) } }catch(e){} };
