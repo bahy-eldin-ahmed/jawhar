@@ -159,7 +159,7 @@ async function readFile(f,s){
   const v=document.createElement('div'); v.id='viewer';
   v.innerHTML=`<div class="vt"><button id="vx" aria-label="إغلاق">✕</button><button id="vd" aria-label="الوضع الليلي" title="الوضع الليلي">🌙</button><div class="tt">${esc(f.title)}<small>${esc(s.t)}</small></div></div>
   <div id="pages"><div id="pgin"><div class="vload">جارٍ التحميل…</div></div></div>
-  <div class="vb"><button id="vm" aria-label="تصغير">−</button><button id="vz" title="ملاءمة العرض">100%</button><button id="vp" aria-label="تكبير">+</button><span class="sp"></span><button id="vn" aria-label="التالي">‹</button><span class="pgi"><input id="vi" type="number" min="1" inputmode="numeric" value="1"><span id="vt2">/ …</span></span><button id="vv" aria-label="السابق">›</button></div>`;
+  <div class="vb"><span class="hint">اسحب بإصبعين للتكبير والتصغير</span><span class="sp"></span><button id="vn" aria-label="التالي">‹</button><span class="pgi"><input id="vi" type="number" min="1" inputmode="numeric" value="1"><span id="vt2">/ …</span></span><button id="vv" aria-label="السابق">›</button></div>`;
   document.body.appendChild(v);
   curFile={f,s}; if(lsget('jw_dark',false)) v.classList.add('dark');
   $('#vd').onclick=()=>{v.classList.toggle('dark');lsset('jw_dark',v.classList.contains('dark'))};
@@ -171,9 +171,6 @@ async function readFile(f,s){
     curDoc=await pdfjs.getDocument({data:buf}).promise;
     zoom=lsget('jw_zoom',1); curPage=1; await layoutPages();
     $('#vt2').textContent='/ '+curDoc.numPages; $('#vi').max=curDoc.numPages;
-    $('#vm').onclick=()=>setZoom(zoom/1.25);
-    $('#vp').onclick=()=>setZoom(zoom*1.25);
-    $('#vz').onclick=()=>setZoom(1);
     $('#vn').onclick=()=>gotoPage(curPage+1);
     $('#vv').onclick=()=>gotoPage(curPage-1);
     $('#vi').onchange=e=>gotoPage(parseInt(e.target.value)||1);
@@ -188,10 +185,14 @@ function saveSoon(){ clearTimeout(saveT); saveT=setTimeout(saveNow,600) }
 function saveNow(){ clearTimeout(saveT); if(curFile&&curDoc) lsset(posKey(curFile.f.id),curPage) }
 function pageH(){ const p=document.querySelector('#pgin .pg'); return p?p.offsetHeight+10:0 }
 function gotoPage(n){ if(!curDoc)return; n=Math.min(curDoc.numPages,Math.max(1,n)); curPage=n; $('#vi').value=n; $('#pages').scrollTop=(n-1)*pageH(); }
-async function setZoom(z){
-  z=Math.min(ZMAX,Math.max(ZMIN,z)); if(Math.abs(z-zoom)<.001||!curDoc)return;
-  const box=$('#pages'); const h=pageH(); const frac=h?(box.scrollTop/h):0;
-  zoom=z; lsset('jw_zoom',z); await layoutPages(); box.scrollTop=frac*pageH();
+async function setZoom(z,an){
+  z=Math.min(ZMAX,Math.max(ZMIN,z)); if(Math.abs(z-1)<.08)z=1; if(Math.abs(z-zoom)<.001||!curDoc)return;
+  const box=$('#pages'); const r=z/zoom;
+  const cx=an?an.cx:box.clientWidth/2, cy=an?an.cy:box.clientHeight/2;
+  const x0=box.scrollLeft+cx, y0=box.scrollTop+cy;
+  const h=pageH(); const frac=h?(y0/h):0;
+  zoom=z; lsset('jw_zoom',z); await layoutPages();
+  box.scrollLeft=x0*r-cx; box.scrollTop=frac*pageH()-cy;
 }
 async function layoutPages(){
   const box=$('#pages'); const doc=curDoc; if(!doc) return;
@@ -200,7 +201,6 @@ async function layoutPages(){
   const fit=Math.min(box.clientWidth-12, 980);
   const W=fit*zoom, H=W*baseRatio;
   inn.style.width=Math.max(box.clientWidth,W+12)+'px';
-  $('#vz').textContent=Math.round(zoom*100)+'%';
   io=new IntersectionObserver(es=>es.forEach(e=>{ if(e.isIntersecting){renderPage(e.target,doc)} else {const c=e.target.querySelector('canvas'); if(c)c.remove(); e.target.dataset.r=''} }),{root:box,rootMargin:'1500px 0px'});
   for(let i=1;i<=doc.numPages;i++){
     const d=document.createElement('div'); d.className='pg'; d.dataset.n=i; d.style.width=W+'px'; d.style.height=H+'px';
@@ -217,11 +217,30 @@ async function renderPage(el,doc){
   if(doc===curDoc && el.dataset.r) el.prepend(c);
 }
 function pinch(box){
-  let d0=0,z0=1,sc=1; const inn=()=>$('#pgin');
+  let d0=0,z0=1,sc=1,an=null,lastTap=0,lx=0,ly=0;
+  const inn=()=>$('#pgin');
   const dist=t=>Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY);
-  box.addEventListener('touchstart',e=>{ if(e.touches.length===2){d0=dist(e.touches);z0=zoom;sc=1} },{passive:true});
-  box.addEventListener('touchmove',e=>{ if(e.touches.length===2&&d0){ e.preventDefault(); sc=Math.min(ZMAX/z0,Math.max(ZMIN/z0,dist(e.touches)/d0)); inn().style.transformOrigin='50% '+(box.scrollTop+box.clientHeight/2)+'px'; inn().style.transform='scale('+sc+')'; } },{passive:false});
-  box.addEventListener('touchend',e=>{ if(d0&&e.touches.length<2){ const z=z0*sc; d0=0; inn().style.transform=''; setZoom(z) } },{passive:true});
+  const anchor=(x,y)=>{const b=box.getBoundingClientRect();return {cx:x-b.left,cy:y-b.top}};
+  box.addEventListener('touchstart',e=>{
+    if(e.touches.length===2){
+      d0=dist(e.touches);z0=zoom;sc=1;
+      an=anchor((e.touches[0].clientX+e.touches[1].clientX)/2,(e.touches[0].clientY+e.touches[1].clientY)/2);
+      inn().style.transformOrigin=(box.scrollLeft+an.cx)+'px '+(box.scrollTop+an.cy)+'px';
+      inn().style.willChange='transform';
+    }
+  },{passive:true});
+  box.addEventListener('touchmove',e=>{
+    if(e.touches.length===2&&d0){ e.preventDefault(); sc=Math.min(ZMAX/z0,Math.max(ZMIN/z0,dist(e.touches)/d0)); inn().style.transform='scale('+sc+')'; }
+  },{passive:false});
+  box.addEventListener('touchend',e=>{
+    if(d0&&e.touches.length<2){ const z=z0*sc; d0=0; inn().style.transform=''; inn().style.willChange=''; setZoom(z,an); lastTap=0; return }
+    if(e.touches.length===0&&e.changedTouches.length===1){
+      const t=e.changedTouches[0], now=Date.now();
+      if(now-lastTap<300&&Math.hypot(t.clientX-lx,t.clientY-ly)<30){ setZoom(zoom>1.05?1:2.2,anchor(t.clientX,t.clientY)); lastTap=0 }
+      else { lastTap=now; lx=t.clientX; ly=t.clientY }
+    }
+  },{passive:true});
+  box.addEventListener('wheel',e=>{ if(e.ctrlKey){ e.preventDefault(); setZoom(zoom*(e.deltaY<0?1.15:1/1.15),anchor(e.clientX,e.clientY)) } },{passive:false});
 }
 
 /* ---------- admin ---------- */
