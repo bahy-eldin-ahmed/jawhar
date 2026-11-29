@@ -132,3 +132,7 @@ textarea:focus{outline:0;border-color:var(--blue);box-shadow:0 0 0 3px rgba(18,1
 #viewer.immersive .vt,#viewer.immersive .vb{display:none}
 #viewer.immersive #vfx{display:block;position:fixed;top:10px;left:10px;z-index:60;background:rgba(10,58,56,.85);color:#fff;border:1px solid var(--gold);border-radius:20px;padding:8px 14px;font-size:14px;font-family:inherit}
 #viewer .vt #vf{font-size:18px}
+#viewer.sepia .pg canvas{filter:sepia(.5) brightness(.96) contrast(.95)}
+#viewer.sepia .pg{background:#f1e4c3}
+#viewer.sepia #pages{background:#d9c7a0}
+#viewer .vt #vs{font-size:18px}
