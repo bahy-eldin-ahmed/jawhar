@@ -96,7 +96,7 @@ function hadithCard(){
 }
 /* ---------- home ---------- */
 function homeView(){
-  const topBtns = (me.is_admin?'<button id="adm">الإدارة</button>':'')+'<button id="out">خروج</button>';
+  const topBtns = '<button id="bell" aria-label="الإشعارات">🔔<span class="bdg" id="bdg"></span></button>'+(me.is_admin?'<button id="adm">الإدارة</button>':'')+'<button id="out">خروج</button>';
   app.innerHTML = head('جوهر', topBtns)+`<div class="wrap">
    ${hadithCard()}
    <div class="notice">${FILES_NOTICE}</div>
@@ -118,7 +118,7 @@ function homeView(){
   $('#out').onclick=async()=>{try{await sb.auth.signOut()}catch(e){} localStorage.removeItem('jw_me');me=null;authView()};
   $('#dlb').onclick=downloadsView;
   $('#msgb').onclick=messagesView; $('#resb').onclick=myResultsView;
-  pubRatings();
+  pubRatings(); bellBadge(); $('#bell').onclick=bellView;
   (()=>{ let cur=0; const paint=()=>app.querySelectorAll('#stars button').forEach(b=>b.classList.toggle('on',+b.dataset.s<=cur));
     app.querySelectorAll('#stars button').forEach(b=>b.onclick=()=>{cur=+b.dataset.s;paint()});
     sb.from('ratings').select('stars,comment').eq('user_id',me.id).maybeSingle().then(r=>{ if(r.data){cur=r.data.stars;paint();$('#rc').value=r.data.comment||'';$('#rmsg').textContent='تقييمك الحالي محفوظ، ويمكنك تعديله'} }).catch(()=>{});
@@ -236,6 +236,36 @@ async function pubRatings(){
   box.innerHTML=`<div class="rt">تقييمات جوهر</div><div class="pr"><div class="pa"><div class="pn">${AR(d.avg)}</div><div class="ps">${st(Math.round(d.avg))}</div><div class="pc">${AR(d.count)} تقييم</div></div>
    <div class="pb">${[5,4,3,2,1].map(i=>{const c=d.dist[i]||0;return `<div class="pbr"><span>${AR(i)}</span><div class="bar"><i style="width:${Math.round(c*100/d.count)}%"></i></div></div>`}).join('')}</div></div>
    <div class="plist">${(d.list||[]).map(r=>`<div class="pit"><div class="pih"><span class="pst">${st(r.stars)}</span><span class="pw" dir="ltr">${esc(r.who)}</span><span class="pd">${fmt(r.updated_at)}</span></div>${r.comment?`<div class="pcm">${esc(r.comment)}</div>`:''}</div>`).join('')}</div>`;
+}
+
+/* ---------- notifications (in-app) ---------- */
+const bellKey=()=>'jw_bell_'+me.id;
+async function bellItems(){
+  const out=[];
+  files.forEach(f=>out.push({t:'file',ts:f.created_at,title:f.title,subject:f.subject,f}));
+  try{ const r=await sb.from('exams').select('subject,title,updated_at'); (r.data||[]).forEach(e=>out.push({t:'exam',ts:e.updated_at,title:e.title||'امتحان',subject:e.subject})) }catch(e){}
+  try{ const r=await sb.from('notices').select('id,title,body,subject,created_at').order('created_at',{ascending:false}).limit(50); (r.data||[]).forEach(n=>out.push({t:'note',ts:n.created_at,title:n.title,body:n.body,subject:n.subject,id:n.id})) }catch(e){}
+  return out.filter(x=>x.ts).sort((a,b)=>new Date(b.ts)-new Date(a.ts)).slice(0,60);
+}
+async function bellBadge(){
+  const b=$('#bdg'); if(!b) return;
+  let seen=lsget(bellKey(),null);
+  const items=await bellItems(); if(!$('#bdg')) return;
+  if(seen===null){ seen=Date.now(); lsset(bellKey(),seen) }
+  const n=items.filter(x=>new Date(x.ts).getTime()>seen).length;
+  b.textContent=n?AR(n>99?99:n):''; b.style.display=n?'flex':'none';
+}
+async function bellView(){
+  app.innerHTML=head('الإشعارات','<button id="bk">رجوع</button>')+'<div class="wrap"><div class="vload" style="color:#666">…</div></div>';
+  $('#bk').onclick=homeView;
+  const items=await bellItems(); const seen=lsget(bellKey(),Date.now());
+  lsset(bellKey(),Date.now());
+  const ic={file:'📄',exam:'📝',note:'📢'}, lb={file:'ملف جديد',exam:'امتحان',note:'إشعار'};
+  const w=$('.wrap'); if(!w) return;
+  w.innerHTML=items.length?items.map((x,i)=>{const sj=(SUBJECTS.find(s=>s.k===x.subject)||{}).t||'';const nw=new Date(x.ts).getTime()>seen;
+    return `<button class="file bit${nw?' new':''}" data-i="${i}"><span class="bi">${ic[x.t]}</span><span class="n">${esc(x.title)}<small style="display:block;font-weight:400;color:#667">${lb[x.t]}${sj?' · '+esc(sj):''} · ${fmt(x.ts)}</small>${x.t==='note'&&x.body?`<span class="nb">${esc(x.body)}</span>`:''}</span>${nw?'<span class="nd">جديد</span>':''}</button>`}).join(''):'<div class="notice">لا توجد إشعارات</div>';
+  w.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>{const x=items[+b.dataset.i], s=SUBJECTS.find(q=>q.k===x.subject);
+    if(x.t==='file'&&x.f) readFile(x.f,s||{t:''}); else if(s) subjectView(x.subject); else if(x.t==='note') return; else homeView() });
 }
 async function downloadsView(){
   app.innerHTML=head('التنزيلات','<button id="bk">رجوع</button>')+'<div class="wrap"><div class="vload" style="color:#666">…</div></div>';
@@ -448,6 +478,8 @@ async function adminView(){
    <h2>التقييمات <span id="rcount"></span></h2><div id="rlist"><div class="vload" style="color:#666">…</div></div>
    <h2>الرسائل والشكاوى <span id="mcount"></span></h2><div id="mlist"><div class="vload" style="color:#666">…</div></div>
    <h2>نتائج الامتحانات</h2><div id="xlist"><div class="vload" style="color:#666">…</div></div>
+   <h2>إرسال إشعار للطلاب</h2>
+   <div class="card"><label>العنوان</label><input id="nt" type="text" maxlength="100"><label>المادة (اختياري)</label><select id="ns"><option value="">بدون</option>${SUBJECTS.map(s=>`<option value="${s.k}">${esc(s.t)}</option>`).join('')}</select><label>النص (اختياري)</label><textarea id="nbd" rows="2" maxlength="500"></textarea><div class="err" id="ne"></div><button class="btn p" id="nsend" style="width:100%;margin-top:6px">نشر الإشعار</button></div>
    <h2>رفع ملف جديد</h2>
    <div class="card">
     <label>المادة</label><select id="us">${SUBJECTS.map(s=>`<option value="${s.k}">${esc(s.t)}</option>`).join('')}</select>
@@ -472,6 +504,9 @@ async function adminView(){
     if(f) await sb.storage.from('files').remove([f.path]);
     await sb.from('files').delete().eq('id',b.dataset.del); await loadFiles(); adminView();
   });
+  $('#nsend').onclick=async()=>{ const t=$('#nt').value.trim(); if(t.length<2){$('#ne').textContent='اكتب عنوان الإشعار';return}
+    const r=await sb.from('notices').insert({title:t,body:$('#nbd').value.trim()||null,subject:$('#ns').value||null});
+    if(r.error){$('#ne').textContent='تعذر النشر';return} toast('تم نشر الإشعار'); $('#nt').value='';$('#nbd').value='';$('#ne').textContent='' };
   $('#ub').onclick=async()=>{
     const ue=$('#ue'); ue.textContent='';
     const file=$('#uf').files[0], title=$('#ut').value.trim(), subject=$('#us').value;
