@@ -235,7 +235,14 @@ async function pubRatings(){
   const st=n=>'★'.repeat(n)+'☆'.repeat(5-n);
   box.innerHTML=`<div class="rt">تقييمات جوهر</div><div class="pr"><div class="pa"><div class="pn">${AR(d.avg)}</div><div class="ps">${st(Math.round(d.avg))}</div><div class="pc">${AR(d.count)} تقييم</div></div>
    <div class="pb">${[5,4,3,2,1].map(i=>{const c=d.dist[i]||0;return `<div class="pbr"><span>${AR(i)}</span><div class="bar"><i style="width:${Math.round(c*100/d.count)}%"></i></div></div>`}).join('')}</div></div>
-   <div class="plist">${(d.list||[]).map(r=>`<div class="pit"><div class="pih"><span class="pst">${st(r.stars)}</span><span class="pw" dir="ltr">${esc(r.who)}</span><span class="pd">${fmt(r.updated_at)}</span></div>${r.comment?`<div class="pcm">${esc(r.comment)}</div>`:''}</div>`).join('')}</div>`;
+   <div class="plist">${(d.list||[]).map(r=>`<div class="pit"><div class="pih"><span class="pst">${st(r.stars)}</span><span class="pw" dir="ltr">${esc(r.who)}</span><span class="pd">${fmt(r.updated_at)}</span></div>${r.comment?`<div class="pcm">${esc(r.comment)}</div>`:''}<div class="pv" data-rid="${r.rid}"><button class="vb${r.mine===1?' on':''}" data-v="1"${r.own?' disabled':''}>👍 أعجبني <b>${AR(r.likes)}</b></button><button class="vb${r.mine===-1?' on':''}" data-v="-1"${r.own?' disabled':''}>👎 لم يعجبني <b>${AR(r.dislikes)}</b></button></div></div>`).join('')}</div>`;
+  box.querySelectorAll('.pv .vb').forEach(b=>b.onclick=async()=>{
+    const pv=b.closest('.pv'), v=+b.dataset.v, was=b.classList.contains('on'); b.disabled=true;
+    let r; try{ r=await sb.rpc('vote_rating',{p_rid:pv.dataset.rid,p_vote:was?0:v}) }catch(e){ r={error:e} }
+    if(r.error||!r.data){ toast('تعذر تسجيل صوتك'); b.disabled=false; return }
+    const [a,c]=pv.querySelectorAll('.vb'); a.querySelector('b').textContent=AR(r.data.likes); c.querySelector('b').textContent=AR(r.data.dislikes);
+    a.classList.toggle('on',r.data.mine===1); c.classList.toggle('on',r.data.mine===-1); a.disabled=c.disabled=false;
+  });
 }
 
 /* ---------- notifications (in-app) ---------- */
