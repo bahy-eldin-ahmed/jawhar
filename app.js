@@ -110,6 +110,7 @@ function homeView(){
      return n?`<button class="subj" data-k="${s.k}"><span class="t">${esc(s.t)}</span><span class="c">${n} ملفات</span></button>`
              :`<div class="subj soon"><span class="t">${esc(s.t)}</span><span class="c">قريبًا</span></div>`}).join('')}
    <div class="card rate" id="rate"><div class="rt">قيّم جوهر</div><div class="stars" id="stars"><button data-s="1" aria-label="1 نجوم">★</button><button data-s="2" aria-label="2 نجوم">★</button><button data-s="3" aria-label="3 نجوم">★</button><button data-s="4" aria-label="4 نجوم">★</button><button data-s="5" aria-label="5 نجوم">★</button></div><textarea id="rc" rows="2" maxlength="1000" placeholder="رأيك أو تعليقك (اختياري)"></textarea><button class="btn p" id="rsave" style="width:100%;margin-top:8px">حفظ التقييم</button><div class="mh" id="rmsg"></div></div>
+   <div class="card" id="pubr"></div>
    <button class="subj" id="resb"><span class="t">نتائجي في الامتحانات<small>كل محاولاتك ودرجاتها</small></span></button>
    <button class="subj" id="msgb"><span class="t">رسائلي وشكاواي<small>أرسل شكوى أو مشكلة أو اقتراح وشاهد رد الإدارة</small></span><span class="c" id="msgc"></span></button>
    <div class="credit">فكرة وإشراف: بهي الدين | Bahy El Din</div></div>`;
@@ -117,12 +118,13 @@ function homeView(){
   $('#out').onclick=async()=>{try{await sb.auth.signOut()}catch(e){} localStorage.removeItem('jw_me');me=null;authView()};
   $('#dlb').onclick=downloadsView;
   $('#msgb').onclick=messagesView; $('#resb').onclick=myResultsView;
+  pubRatings();
   (()=>{ let cur=0; const paint=()=>app.querySelectorAll('#stars button').forEach(b=>b.classList.toggle('on',+b.dataset.s<=cur));
     app.querySelectorAll('#stars button').forEach(b=>b.onclick=()=>{cur=+b.dataset.s;paint()});
     sb.from('ratings').select('stars,comment').eq('user_id',me.id).maybeSingle().then(r=>{ if(r.data){cur=r.data.stars;paint();$('#rc').value=r.data.comment||'';$('#rmsg').textContent='تقييمك الحالي محفوظ، ويمكنك تعديله'} }).catch(()=>{});
     $('#rsave').onclick=async()=>{ if(!cur){toast('اختر عدد النجوم أولًا');return}
       const r=await sb.from('ratings').upsert({user_id:me.id,stars:cur,comment:$('#rc').value.trim()||null,updated_at:new Date().toISOString()},{onConflict:'user_id'});
-      if(r.error){toast('تعذر حفظ التقييم');return} toast('شكرًا لتقييمك'); $('#rmsg').textContent='تم حفظ تقييمك' }; })();
+      if(r.error){toast('تعذر حفظ التقييم');return} toast('شكرًا لتقييمك'); $('#rmsg').textContent='تم حفظ تقييمك'; pubRatings() }; })();
   (async()=>{ try{ const seen=lsget('jw_seen_'+me.id,0); const {data}=await sb.from('messages').select('replied_at').not('reply','is',null); const n=(data||[]).filter(m=>new Date(m.replied_at).getTime()>seen).length; const e=$('#msgc'); if(e&&n){e.textContent=n+' رد جديد';e.style.color='#a05a00';e.style.fontWeight='700'} }catch(e){} })();
   if($('#cont')) $('#cont').onclick=()=>{const l=lsget(lastKey(),null);const f=files.find(x=>x.id===l.fid);const s=SUBJECTS.find(x=>x.k===f.subject)||{t:l.sname};readFile(f,s)};
   $('#srch').oninput=e=>{const q=e.target.value.trim(); const r=$('#sres');
@@ -218,6 +220,16 @@ async function adminExams(){
   const {data,error}=await sb.from('exam_results').select('subject,score,correct,total,hints_used,created_at,profiles(name,username)').order('created_at',{ascending:false}).limit(200);
   if(error){box.innerHTML='<div class="notice small">تعذر التحميل</div>';return}
   box.innerHTML=(data||[]).length?`<div class="tw"><table><tr><th>الاسم</th><th>المستخدم</th><th>المادة</th><th>الدرجة</th><th>تلميحات</th><th>التاريخ</th></tr>${data.map(r=>`<tr><td>${esc(r.profiles?r.profiles.name:'؟')}</td><td dir="ltr">${esc(r.profiles?r.profiles.username:'')}</td><td>${esc((SUBJECTS.find(x=>x.k===r.subject)||{}).t||r.subject)}</td><td>${r.score} / 100 (${r.correct}/${r.total})</td><td>${r.hints_used||0}</td><td>${fmt(r.created_at)}</td></tr>`).join('')}</table></div>`:'<div class="notice small">لا توجد نتائج بعد</div>';
+}
+async function pubRatings(){
+  const box=$('#pubr'); if(!box) return;
+  let d=null; try{ const r=await sb.rpc('rating_summary'); d=r.data }catch(e){}
+  if(!d||!$('#pubr')){ if(box) box.style.display='none'; return }
+  if(!d.count){ box.innerHTML='<div class="rt">تقييمات جوهر</div><div class="notice small" style="margin:0">لا توجد تقييمات بعد، كن أول من يقيّم</div>'; return }
+  const st=n=>'★'.repeat(n)+'☆'.repeat(5-n);
+  box.innerHTML=`<div class="rt">تقييمات جوهر</div><div class="pr"><div class="pa"><div class="pn">${AR(d.avg)}</div><div class="ps">${st(Math.round(d.avg))}</div><div class="pc">${AR(d.count)} تقييم</div></div>
+   <div class="pb">${[5,4,3,2,1].map(i=>{const c=d.dist[i]||0;return `<div class="pbr"><span>${AR(i)}</span><div class="bar"><i style="width:${Math.round(c*100/d.count)}%"></i></div></div>`}).join('')}</div></div>
+   <div class="plist">${(d.list||[]).map(r=>`<div class="pit"><div class="pih"><span class="pst">${st(r.stars)}</span><span class="pw" dir="ltr">${esc(r.who)}</span><span class="pd">${fmt(r.updated_at)}</span></div>${r.comment?`<div class="pcm">${esc(r.comment)}</div>`:''}</div>`).join('')}</div>`;
 }
 async function downloadsView(){
   app.innerHTML=head('التنزيلات','<button id="bk">رجوع</button>')+'<div class="wrap"><div class="vload" style="color:#666">…</div></div>';
