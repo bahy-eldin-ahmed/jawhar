@@ -112,7 +112,6 @@ function homeView(){
    <button class="subj" id="resb"><span class="t">نتائجي في الامتحانات<small>كل محاولاتك ودرجاتها</small></span></button>
    <button class="subj" id="msgb"><span class="t">رسائلي وشكاواي<small>أرسل شكوى أو مشكلة أو اقتراح وشاهد رد الإدارة</small></span><span class="c" id="msgc"></span></button>
    <div class="notice">${FILES_NOTICE}</div>
-   <div class="notice small">${RECORD_NOTICE}</div>
    <div class="credit">فكرة وإشراف: بهي الدين | Bahy El Din</div></div>`;
   app.querySelectorAll('.subj[data-k]').forEach(b=>b.onclick=()=>subjectView(b.dataset.k));
   $('#out').onclick=async()=>{try{await sb.auth.signOut()}catch(e){} localStorage.removeItem('jw_me');me=null;authView()};
@@ -477,7 +476,8 @@ async function adminView(){
   const subjName=k=>(SUBJECTS.find(s=>s.k===k)||{}).t||k;
   $('.wrap').innerHTML=`
    <div class="stats">
-    <div class="stat"><b>${st.users}</b><span>مسجّلون</span></div>
+    <div class="stat"><b>${st.users}</b><span>مسجّلون (طلاب)</span></div>
+    <div class="stat"><b>${(st.people||[]).filter(p=>p.last_open&&Date.now()-new Date(p.last_open).getTime()<864e5).length}</b><span>نشطون آخر ٢٤ ساعة</span></div>
     <div class="stat"><b>${st.active_7d}</b><span>نشطون آخر ٧ أيام</span></div>
     <div class="stat"><b>${st.opens}</b><span>مرات فتح التطبيق</span></div>
     <div class="stat"><b>${st.downloads}</b><span>تنزيلات الملفات</span></div>
@@ -499,6 +499,10 @@ async function adminView(){
    <h2>الملفات وعدد التنزيلات</h2>
    <div class="tw"><table><tr><th>المادة</th><th>الملف</th><th>تنزيل</th><th>قراءة</th><th></th></tr>
    ${per.map(r=>`<tr><td>${esc(subjName(r.subject))}</td><td>${esc(r.title)}</td><td>${r.downloads}</td><td>${r.reads}</td><td><button class="btn d" data-del="${r.id}" style="padding:4px 10px">حذف</button></td></tr>`).join('')||'<tr><td colspan=5>لا ملفات</td></tr>'}
+   </table></div>
+   <h2>آخر نشاط للطلاب</h2>
+   <div class="tw"><table><tr><th>الاسم</th><th>المستخدم</th><th>آخر فتح</th><th>مرات الفتح</th></tr>
+   ${[...(st.people||[])].filter(p=>p.last_open).sort((a,b)=>new Date(b.last_open)-new Date(a.last_open)).slice(0,30).map(p=>`<tr><td>${esc(p.name)}</td><td dir="ltr">${esc(p.username)}</td><td>${fmt(p.last_open)}</td><td>${p.opens}</td></tr>`).join('')||'<tr><td colspan=4>لا أحد بعد</td></tr>'}
    </table></div>
    <h2>المسجّلون</h2>
    <div class="tw"><table><tr><th>الاسم</th><th>المستخدم</th><th>التسجيل</th><th>آخر فتح</th><th>فتح</th></tr>
