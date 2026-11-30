@@ -187,7 +187,7 @@ async function examView(k,s,ex){
     lb.forEach((l,t)=>{ if(t===d.k) l.classList.add(d.ok?'xok':'xk'); else if(t===d.a) l.classList.add('xno') });
     const fb=document.createElement('div'); fb.className='xfb '+(d.ok?'g':'r'); fb.textContent=d.ok?'✓ إجابة صحيحة':'✗ إجابة خاطئة، الصحيح هو الخيار المعلَّم بالأخضر';
     if(d.n){ const n=document.createElement('div'); n.className='xn'; n.textContent=d.n; fb.appendChild(n) }
-    card.querySelector('.xhint').after(fb); prog();
+    card.querySelector('.xhint').after(fb); if(d.ok) confetti(card); prog();
   });
   app.querySelectorAll('[data-h]').forEach(b=>b.onclick=async()=>{
     const i=+b.dataset.h, box=$('#xh'+i);
@@ -209,11 +209,13 @@ async function examView(k,s,ex){
     examResult(k,s,ex,r.data);
   };
 }
+function confetti(card){ if(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches) return; const c=document.createElement('div'); c.className='cf'; const cols=['#0f7b4f','#e0a800','#d9534f','#2a7de1','#8e44ad','#16a085']; for(let t=0;t<18;t++){ const p=document.createElement('i'); p.style.setProperty('--x',(Math.random()*260-130)+'px'); p.style.setProperty('--y',(-40-Math.random()*80)+'px'); p.style.setProperty('--r',(Math.random()*720-360)+'deg'); p.style.background=cols[t%cols.length]; p.style.animationDelay=(Math.random()*.15)+'s'; c.appendChild(p) } card.appendChild(c); setTimeout(()=>c.remove(),1500) }
+function cheer(sc){ return sc>=90?'ما شاء الله، أداءٌ متميّز! أنت على أتمّ الاستعداد، فواصل بثباتك وتفوّقك.':sc>=75?'أحسنت! مستوى جيد جدًا، وبمراجعة يسيرة للأخطاء ستبلغ الإتقان بإذن الله.':sc>=60?'نتيجة طيبة وأساس متين. راجع مواضع الخطأ وأعد المحاولة، وستجد التقدم واضحًا.':sc>=50?'بداية مشجّعة، وأنت على الطريق الصحيح. مزيد من المراجعة وستتحسن نتيجتك بإذن الله.':'لا تحزن، فهذه محاولة للتعلّم لا حكم نهائي. راجع الكتاب بهدوء وأعد الامتحان، فالمثابرة تصنع الفارق.' }
 function examResult(k,s,ex,res){
   const Q=ex.questions||[], wrong=(res.review||[]).filter(x=>x.a!==x.k);
   const col=res.score>=85?'#0f7b4f':res.score>=60?'#a77b12':'#a31616';
   app.innerHTML=head('نتيجة الامتحان','<button id="bk">رجوع</button>')+`<div class="wrap">
-   <div class="card xres"><div class="xs" style="color:${col}">${AR(res.score)} <small>/ ١٠٠</small></div><div>${AR(res.correct)} إجابة صحيحة من ${AR(res.total)}</div></div>
+   <div class="card xres"><div class="xs" style="color:${col}">${AR(res.score)} <small>/ ١٠٠</small></div><div>${AR(res.correct)} إجابة صحيحة من ${AR(res.total)}</div><div class="xcheer">${cheer(res.score)}</div></div>
    <div class="row2"><button class="btn p" id="xr">إعادة الامتحان</button><button class="btn s" id="xb">رجوع للمادة</button></div>
    <h2>${wrong.length?'الأسئلة التي أخطأت فيها أو تركتها':'ممتاز، كل الإجابات صحيحة'}</h2>
    ${wrong.map(x=>{const q=Q[x.i]||{o:[]};return `<div class="card xq"><div class="xt"><b>${AR(x.i+1)}.</b> ${esc(q.q)}</div>
