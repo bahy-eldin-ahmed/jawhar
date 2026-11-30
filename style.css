@@ -160,3 +160,5 @@ textarea:focus{outline:0;border-color:var(--blue);box-shadow:0 0 0 3px rgba(18,1
 .xsum .stats{grid-template-columns:repeat(3,1fr);gap:6px}.xsum .stat{padding:8px 4px}.xsum .stat b{font-size:22px}.xsum .stat span{font-size:12px}
 
 .dlg{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;z-index:9999;padding:20px}.dbox{background:#fff;border-radius:16px;padding:20px;max-width:340px;width:100%;box-shadow:0 8px 30px rgba(0,0,0,.3)}.dbox p{margin:0 0 16px;font-size:1.05rem;line-height:1.8;color:#222}.dbtn{display:flex;gap:10px}.dbtn .btn{flex:1}
+
+.xo.xok{background:#e3f6ec;border-color:#0f7b4f}.xo.xk{background:#e3f6ec;border-color:#0f7b4f;box-shadow:0 0 0 2px #0f7b4f inset}.xo.xno{background:#fde8e8;border-color:#a31616}.xfb{margin-top:10px;padding:10px 12px;border-radius:10px;font-weight:700;line-height:1.8}.xfb.g{background:#e3f6ec;color:#0f7b4f}.xfb.r{background:#fde8e8;color:#a31616}.xfb .xn{font-weight:400;color:#333;margin-top:4px}
