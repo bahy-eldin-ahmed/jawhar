@@ -168,7 +168,7 @@ async function examView(k,s,ex){
   let att=null, left=3;
   try{ const r=await sb.rpc('start_exam',{p_subject:k}); if(r.error||!r.data) throw r.error||1; att=r.data.attempt; left=r.data.hints_left }catch(e){ toast('تعذر بدء الامتحان، تأكد من الاتصال'); return }
   app.innerHTML=head(ex.title||'امتحان','<button id="bk">رجوع</button>')+`<div class="wrap">
-   <div class="notice small">اختر إجابة واحدة لكل سؤال. لديك ٣ تلميحات فقط في هذه المحاولة (زر «مساعدة» تحت السؤال). بعد التسليم تظهر درجتك من ١٠٠ مع الإجابات الصحيحة. يمكنك إعادة الامتحان لاحقًا.</div>
+   <div class="notice small">اختر إجابة واحدة لكل سؤال. لديك ٣ تلميحات فقط في هذه المحاولة (زر «مساعدة» تحت السؤال). بمجرد اختيارك للإجابة تظهر لك صحيحة أم خاطئة، وتُقفل ولا يمكن تغييرها. درجتك من ١٠٠ تظهر بعد التسليم. يمكنك إعادة الامتحان لاحقًا.</div>
    <div class="exprog" id="xp"></div>
    ${Q.map((q,i)=>`<div class="card xq" id="xq${i}"><div class="xt"><b>${AR(i+1)}.</b> ${esc(q.q)}</div>${(q.o||[]).map((o,j)=>`<label class="xo"><input type="radio" name="q${i}" value="${j}"><span>${esc(o)}</span></label>`).join('')}<button class="btn s xh" data-h="${i}">💡 مساعدة</button><div class="xhint" id="xh${i}"></div></div>`).join('')}
    <div class="err" id="xe"></div>
@@ -176,7 +176,19 @@ async function examView(k,s,ex){
   const prog=()=>{const c=ans.filter(a=>a!==null).length; $('#xp').textContent='أجبت عن '+AR(c)+' من '+AR(Q.length)+' · التلميحات المتبقية: '+AR(left)};
   prog();
   $('#bk').onclick=async()=>{ if(ans.some(a=>a!==null)&&!await askc('الخروج يلغي إجاباتك. متأكد؟'))return; subjectView(k) };
-  app.querySelectorAll('input[type=radio]').forEach(r=>r.onchange=()=>{ans[+r.name.slice(1)]=+r.value;prog()});
+  app.querySelectorAll('input[type=radio]').forEach(r=>r.onchange=async()=>{
+    const i=+r.name.slice(1), j=+r.value, card=$('#xq'+i), ins=[...card.querySelectorAll('input')];
+    if(ans[i]!==null) return;
+    ins.forEach(x=>x.disabled=true);
+    let d; try{ const q=await sb.rpc('check_answer',{p_attempt:att,p_i:i,p_a:j}); d=q.error?null:q.data }catch(e){ d=null }
+    if(!d){ ins.forEach(x=>{x.disabled=false;x.checked=false}); toast('تعذر التحقق من الإجابة، حاول مرة أخرى'); return }
+    ans[i]=d.a; const lb=[...card.querySelectorAll('.xo')];
+    ins.forEach((x,t)=>{x.checked=(t===d.a)});
+    lb.forEach((l,t)=>{ if(t===d.k) l.classList.add(d.ok?'xok':'xk'); else if(t===d.a) l.classList.add('xno') });
+    const fb=document.createElement('div'); fb.className='xfb '+(d.ok?'g':'r'); fb.textContent=d.ok?'✓ إجابة صحيحة':'✗ إجابة خاطئة، الصحيح هو الخيار المعلَّم بالأخضر';
+    if(d.n){ const n=document.createElement('div'); n.className='xn'; n.textContent=d.n; fb.appendChild(n) }
+    card.querySelector('.xhint').after(fb); prog();
+  });
   app.querySelectorAll('[data-h]').forEach(b=>b.onclick=async()=>{
     const i=+b.dataset.h, box=$('#xh'+i);
     if(hints[i]!==undefined){ box.textContent=hints[i]; return }
