@@ -511,12 +511,27 @@ async function adminView(){
    <div class="tw"><table><tr><th>الاسم</th><th>المستخدم</th><th>آخر فتح</th><th>مرات الفتح</th></tr>
    ${[...(st.people||[])].filter(p=>p.last_open).sort((a,b)=>new Date(b.last_open)-new Date(a.last_open)).slice(0,30).map(p=>`<tr><td>${esc(p.name)}</td><td dir="ltr">${esc(p.username)}</td><td>${fmt(p.last_open)}</td><td>${p.opens}</td></tr>`).join('')||'<tr><td colspan=4>لا أحد بعد</td></tr>'}
    </table></div>
+   <h2>المشرفون</h2>
+   <div class="card"><div id="alist" style="margin-bottom:8px"><div class="vload" style="color:#666">…</div></div>
+    <label>اسم مستخدم الطالب</label><input id="au" type="text" dir="ltr" autocapitalize="none" autocomplete="off" placeholder="username">
+    <div class="err" id="ae"></div>
+    <div class="row2"><button class="btn p" id="aadd">تعيين كمشرف</button><button class="btn d" id="arem">إزالة الإشراف</button></div>
+    <div class="notice small">المشرف يرى كل لوحة الإدارة ويرفع الملفات ويرد على الرسائل. المشرف الأساسي لا يمكن إزالته.</div></div>
    <h2>المسجّلون</h2>
    <div class="tw"><table><tr><th>الاسم</th><th>المستخدم</th><th>التسجيل</th><th>آخر فتح</th><th>فتح</th></tr>
    ${(st.people||[]).map(p=>`<tr><td>${esc(p.name)}</td><td dir="ltr">${esc(p.username)}</td><td>${fmt(p.created_at)}</td><td>${fmt(p.last_open)}</td><td>${p.opens}</td></tr>`).join('')||'<tr><td colspan=5>لا أحد بعد</td></tr>'}
    </table></div>
    <div class="notice small">رقم «المسجّلون» هو عدد الحسابات المنشأة، وهو أقرب رقم لعدد من استعمل التطبيق. عدد مرات تثبيت التطبيق على الهاتف لا يمكن قياسه بدقة.</div>`;
   adminMessages(); adminRatings(); adminExams();
+  const loadAdmins=async()=>{ const r=await sb.from('profiles').select('name,username').eq('is_admin',true).order('created_at'); $('#alist').innerHTML=(r.data||[]).map(p=>`<div class="file"><div class="n">${esc(p.name)} <small dir="ltr" style="color:#667">@${esc(p.username)}</small></div></div>`).join('')||'—' };
+  loadAdmins();
+  const setAdm=async make=>{ const u=$('#au').value.trim().toLowerCase().replace(/^@/,''), e=$('#ae'); e.textContent=''; if(!u){e.textContent='اكتب اسم المستخدم';return}
+    if(!await askc(make?'تعيين @'+u+' مشرفًا؟ سيصبح قادرًا على رؤية كل لوحة الإدارة.':'إزالة الإشراف عن @'+u+'؟'))return;
+    let r; try{ r=await sb.rpc('set_admin',{p_username:u,p_make:make}) }catch(x){ r={error:x} }
+    if(r.error||!r.data){e.textContent='تعذر التنفيذ، حاول مرة أخرى';return}
+    if(!r.data.ok){e.textContent=r.data.err==='notfound'?'لا يوجد طالب بهذا الاسم':'لا يمكن إزالة الإشراف عن المشرف الأساسي أو عن نفسك';return}
+    toast(make?'تم تعيينه مشرفًا':'تمت إزالة الإشراف'); $('#au').value=''; loadAdmins() };
+  $('#aadd').onclick=()=>setAdm(true); $('#arem').onclick=()=>setAdm(false);
   app.querySelectorAll('[data-del]').forEach(b=>b.onclick=async()=>{
     if(!await askc('حذف الملف نهائيًا؟'))return;
     const f=files.find(x=>x.id===b.dataset.del);
