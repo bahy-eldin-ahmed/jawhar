@@ -131,11 +131,13 @@ function subjectView(k){
   const s=SUBJECTS.find(x=>x.k===k), list=files.filter(f=>f.subject===k);
   app.innerHTML = head(s.t,'<button id="bk">رجوع</button>')+`<div class="wrap">
    ${list.map(f=>`<div class="file"><div class="n">${esc(f.title)}</div>
-     <button class="btn p" data-r="${f.id}">قراءة</button><button class="btn s" data-d="${f.id}">تنزيل</button></div>`).join('')||'<div class="notice">لا توجد ملفات في هذه المادة بعد، ستُضاف قريبًا إن شاء الله.</div>'}
+     <button class="btn p" data-r="${f.id}">قراءة</button><button class="btn s" data-d="${f.id}">تنزيل</button><div class="dv"><button class="btn" data-sv="${f.id}">حفظ على الجهاز</button><button class="btn" data-ob="${f.id}">فتح في المتصفح</button></div></div>`).join('')||'<div class="notice">لا توجد ملفات في هذه المادة بعد، ستُضاف قريبًا إن شاء الله.</div>'}
    </div>`;
   $('#bk').onclick=homeView;
   examCard(k,s);
   app.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>readFile(list.find(f=>f.id===b.dataset.r),s));
+  app.querySelectorAll('[data-sv]').forEach(b=>b.onclick=()=>saveDevice(list.find(f=>f.id===b.dataset.sv),b));
+  app.querySelectorAll('[data-ob]').forEach(b=>b.onclick=()=>openBrowser(list.find(f=>f.id===b.dataset.ob),b));
   app.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>downloadFile(list.find(f=>f.id===b.dataset.d),s,b));
   dlIds().then(ids=>app.querySelectorAll('[data-d]').forEach(b=>{ if(ids.has(b.dataset.d)){b.textContent='✓ محمّل';b.disabled=true} }));
 }
@@ -293,7 +295,8 @@ async function downloadsView(){
   const w=$('.wrap');
   if(!list.length){ w.innerHTML='<div class="notice">لا توجد ملفات محمّلة. اضغط «تنزيل» على أي ملف ليُحفظ هنا ويُفتح من غير إنترنت. هذه التنزيلات خاصة بحسابك وداخل التطبيق فقط.</div>'; return }
   w.innerHTML='<div class="notice small">الملفات المحمّلة محفوظة داخل التطبيق لحسابك فقط، وتُفتح من غير إنترنت.</div>'+list.map(x=>`<div class="file"><div class="n">${esc(x.sname)} - ${esc(x.title)}<br><small>${fmtSize(x.size)}</small></div>
-    <button class="btn p" data-r="${esc(x.fid)}">قراءة</button><button class="btn s" data-x="${esc(x.fid)}">إزالة</button></div>`).join('');
+    <button class="btn p" data-r="${esc(x.fid)}">قراءة</button><button class="btn s" data-x="${esc(x.fid)}">إزالة</button><div class="dv"><button class="btn" data-sv2="${esc(x.fid)}">حفظ على الجهاز</button></div></div>`).join('');
+  w.querySelectorAll('[data-sv2]').forEach(b=>b.onclick=()=>{const x=list.find(y=>y.fid===b.dataset.sv2); saveDevice(x.file||{id:x.fid,title:x.title,path:x.path},b)});
   w.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>readFile(list.find(x=>x.fid===b.dataset.r).file||{id:b.dataset.r,title:list.find(x=>x.fid===b.dataset.r).title},{t:list.find(x=>x.fid===b.dataset.r).sname}));
   w.querySelectorAll('[data-x]').forEach(b=>b.onclick=async()=>{ if(!await askc('إزالة الملف من التنزيلات؟'))return; await dlDel(b.dataset.x); downloadsView() });
 }
@@ -313,6 +316,36 @@ async function downloadFile(f,s,btn){
     btn.textContent='✓ محمّل';
     toast('تم الحفظ في «التنزيلات» داخل التطبيق');
   }catch(e){toast('تعذر التنزيل');btn.disabled=false}
+}
+
+const fname=f=>(String(f.title||'ملف').replace(/[\\/:*?"<>|]+/g,' ').trim()||'ملف')+'.pdf';
+async function fileBlob(f){
+  try{ const rec=await dlGet(f.id); if(rec&&rec.blob) return rec.blob }catch(e){}
+  const resp=await fetch(await signed(f.path)); if(!resp.ok) throw new Error('x'); return await resp.blob();
+}
+async function saveDevice(f,btn){
+  btn.disabled=true; const old=btn.textContent; btn.textContent='…';
+  try{
+    const blob=await fileBlob(f), file=new File([blob],fname(f),{type:'application/pdf'});
+    logEvent(f.id,'download');
+    if(navigator.canShare&&navigator.canShare({files:[file]})){
+      try{ await navigator.share({files:[file],title:f.title}); toast('اختر «حفظ» أو أي تطبيق للمشاركة'); }
+      catch(e){ if(e&&e.name!=='AbortError') throw e }
+    }else{
+      const u=URL.createObjectURL(blob), a=document.createElement('a'); a.href=u; a.download=fname(f); document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(()=>URL.revokeObjectURL(u),60000); toast('تم إرسال الملف إلى تنزيلات الجهاز، وإن لم يظهر استخدم «فتح في المتصفح»');
+    }
+  }catch(e){ toast('تعذر الحفظ، جرّب «فتح في المتصفح»') }
+  btn.disabled=false; btn.textContent=old;
+}
+async function openBrowser(f,btn){
+  btn.disabled=true;
+  try{
+    const u=await signed(f.path,fname(f));
+    logEvent(f.id,'download');
+    const a=document.createElement('a'); a.href=u; a.target='_blank'; a.rel='noopener'; document.body.appendChild(a); a.click(); a.remove();
+  }catch(e){ toast('تعذر فتح الرابط') }
+  btn.disabled=false;
 }
 
 /* ---------- reader ---------- */
