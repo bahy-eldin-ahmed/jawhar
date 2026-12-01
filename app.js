@@ -340,7 +340,7 @@ async function saveDevice(f,btn){
       catch(e){ if(e&&e.name!=='AbortError') throw e }
     }else{
       const u=URL.createObjectURL(blob), a=document.createElement('a'); a.href=u; a.download=fname(f); document.body.appendChild(a); a.click(); a.remove();
-      setTimeout(()=>URL.revokeObjectURL(u),60000); toast('تم إرسال الملف إلى تنزيلات الجهاز، وإن لم يظهر استخدم «فتح في المتصفح»');
+      setTimeout(()=>URL.revokeObjectURL(u),60000); toast('بدأ التنزيل، تحقق من مجلد التنزيلات. وإن لم يظهر الملف استخدم «فتح في المتصفح»');
     }
   }catch(e){ toast('تعذر الحفظ، جرّب «فتح في المتصفح»') }
   btn.disabled=false; btn.textContent=old;
