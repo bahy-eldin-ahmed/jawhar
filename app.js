@@ -328,6 +328,13 @@ async function saveDevice(f,btn){
   try{
     const blob=await fileBlob(f), file=new File([blob],fname(f),{type:'application/pdf'});
     logEvent(f.id,'download');
+    if(window.AndroidApp&&typeof AndroidApp.save==='function'){
+      const b64=await new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(',')[1]||'');r.onerror=rej;r.readAsDataURL(blob)});
+      const ok=AndroidApp.save(fname(f),b64);
+      if(!ok) toast('تعذر الحفظ على الجهاز');
+      btn.disabled=false; btn.textContent=old; return;
+    }
+    if(/; wv\)|\bwv\b/.test(navigator.userAgent)){ btn.disabled=false; btn.textContent=old; return openBrowser(f,btn) }
     if(navigator.canShare&&navigator.canShare({files:[file]})){
       try{ await navigator.share({files:[file],title:f.title}); toast('اختر «حفظ» أو أي تطبيق للمشاركة'); }
       catch(e){ if(e&&e.name!=='AbortError') throw e }
@@ -343,7 +350,10 @@ async function openBrowser(f,btn){
   try{
     const u=await signed(f.path,fname(f));
     logEvent(f.id,'download');
-    const a=document.createElement('a'); a.href=u; a.target='_blank'; a.rel='noopener'; document.body.appendChild(a); a.click(); a.remove();
+    const wv=/; wv\)|\bwv\b/.test(navigator.userAgent);
+    const a=document.createElement('a');
+    if(wv){ a.href=u.replace('.supabase.co/','.supabase.co./'); toast('يُفتح الآن في متصفح الهاتف ليُحفظ هناك') } else { a.href=u; a.target='_blank'; a.rel='noopener' }
+    document.body.appendChild(a); a.click(); a.remove();
   }catch(e){ toast('تعذر فتح الرابط') }
   btn.disabled=false;
 }
