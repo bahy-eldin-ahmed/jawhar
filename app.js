@@ -159,18 +159,18 @@ function subjectView(k){
 
 /* ---------- exams (multiple choice, graded on the server) ---------- */
 const AR=n=>String(n).replace(/\d/g,d=>'٠١٢٣٤٥٦٧٨٩'[d]);
-const exName=sub=>{const b=sub.replace(/[23]$/,''),t=(SUBJECTS.find(x=>x.k===b)||{}).t||b;return t+(sub.endsWith('2')?' - الامتحان الثاني':sub.endsWith('3')?' - امتحان سريع':' - الامتحان الأول')};
+const exName=sub=>{const b=sub.replace(/[234]$/,''),t=(SUBJECTS.find(x=>x.k===b)||{}).t||b;return t+(sub.endsWith('2')?' - الامتحان الثاني':sub.endsWith('3')?' - امتحان سريع':sub.endsWith('4')?' - الامتحان الشامل':' - الامتحان الأول')};
 async function examCard(k,s){
   const w=app.querySelector('.wrap'); if(!w) return;
   let exs=[],lasts={};
   try{
-    const r=await sb.from('exams').select('subject,title,questions').in('subject',[k,k+'2',k+'3']); exs=(r.data||[]).sort((a,b)=>a.subject<b.subject?-1:1);
-    if(exs.length){ const q=await sb.from('exam_results').select('subject,score,correct,total,created_at').in('subject',[k,k+'2',k+'3']).eq('user_id',me.id).order('created_at',{ascending:false}); (q.data||[]).forEach(x=>{ if(!lasts[x.subject]) lasts[x.subject]=x }) }
+    const r=await sb.from('exams').select('subject,title,questions').in('subject',[k,k+'2',k+'3',k+'4']); exs=(r.data||[]).sort((a,b)=>a.subject<b.subject?-1:1);
+    if(exs.length){ const q=await sb.from('exam_results').select('subject,score,correct,total,created_at').in('subject',[k,k+'2',k+'3',k+'4']).eq('user_id',me.id).order('created_at',{ascending:false}); (q.data||[]).forEach(x=>{ if(!lasts[x.subject]) lasts[x.subject]=x }) }
   }catch(e){}
   if(!exs.length||!app.querySelector('.wrap')) return;
   const frag=document.createDocumentFragment();
   exs.forEach((ex,ix)=>{
-    const last=lasts[ex.subject]||null, n=(ex.questions||[]).length, lbl=ex.subject.endsWith('2')?'الامتحان الثاني':ex.subject.endsWith('3')?'امتحان سريع':'الامتحان الأول';
+    const last=lasts[ex.subject]||null, n=(ex.questions||[]).length, lbl=ex.subject.endsWith('2')?'الامتحان الثاني':ex.subject.endsWith('3')?'امتحان سريع':ex.subject.endsWith('4')?'امتحان شامل':'الامتحان الأول';
     const d=document.createElement('div'); d.className='file exam';
     d.innerHTML=`<div class="n">📝 ${esc(ex.title||'امتحان الكتاب')}<small style="display:block;font-weight:400;color:#667">${lbl} · ${AR(n)} سؤالًا اختيار من متعدد · الدرجة من ١٠٠${last?' · آخر درجة: '+AR(last.score)+' / ١٠٠':''}</small></div><button class="btn p">${last?'إعادة الامتحان':'ابدأ الامتحان'}</button>`;
     d.querySelector('button').onclick=()=>examView(ex.subject,s,ex); frag.appendChild(d);
@@ -189,7 +189,7 @@ async function examView(k,s,ex){
    <button class="btn p" id="xs" style="width:100%;margin-bottom:24px">إنهاء وتسليم</button></div>`;
   const prog=()=>{const c=ans.filter(a=>a!==null).length; $('#xp').textContent='أجبت عن '+AR(c)+' من '+AR(Q.length)+' · التلميحات المتبقية: '+AR(left)};
   prog();
-  $('#bk').onclick=async()=>{ if(ans.some(a=>a!==null)&&!await askc('الخروج يلغي إجاباتك. متأكد؟'))return; subjectView(k.replace(/[23]$/,'')) };
+  $('#bk').onclick=async()=>{ if(ans.some(a=>a!==null)&&!await askc('الخروج يلغي إجاباتك. متأكد؟'))return; subjectView(k.replace(/[234]$/,'')) };
   app.querySelectorAll('input[type=radio]').forEach(r=>r.onchange=async()=>{
     const i=+r.name.slice(1), j=+r.value, card=$('#xq'+i), ins=[...card.querySelectorAll('input')];
     if(ans[i]!==null) return;
@@ -235,7 +235,7 @@ function examResult(k,s,ex,res){
    ${wrong.map(x=>{const q=Q[x.i]||{o:[]};return `<div class="card xq"><div class="xt"><b>${AR(x.i+1)}.</b> ${esc(q.q)}</div>
      <div class="xw">${x.a===null?'لم تُجب':'إجابتك: '+esc(q.o[x.a])}</div><div class="xc">الصحيح: ${esc(q.o[x.k])}</div>${x.n?`<div class="xn">${esc(x.n)}</div>`:''}</div>`}).join('')}
    </div>`;
-  $('#bk').onclick=()=>subjectView(k.replace(/[23]$/,'')); $('#xb').onclick=()=>subjectView(k.replace(/[23]$/,'')); $('#xr').onclick=()=>examView(k,s,ex);
+  $('#bk').onclick=()=>subjectView(k.replace(/[234]$/,'')); $('#xb').onclick=()=>subjectView(k.replace(/[234]$/,'')); $('#xr').onclick=()=>examView(k,s,ex);
 }
 async function myResultsView(){
   app.innerHTML=head('نتائجي','<button id="bk">رجوع</button>')+'<div class="wrap"><div class="vload" style="color:#666">…</div></div>';
@@ -243,7 +243,7 @@ async function myResultsView(){
   let d=[],err=null; try{ const r=await sb.from('exam_results').select('subject,score,correct,total,hints_used,created_at').eq('user_id',me.id).order('created_at',{ascending:false}); d=r.data||[]; err=r.error }catch(e){err=e}
   if(err){ $('.wrap').innerHTML='<div class="notice">تعذر التحميل، حاول لاحقًا</div>'; return }
   const grade=sc=>sc>=85?['ممتاز','#0f7b4f','لا تحتاج سوى مراجعة خفيفة قبل الامتحان']:sc>=75?['جيد جداً','#0f7b4f','تحتاج مراجعة خفيفة لمواضع الخطأ']:sc>=65?['جيد','#a77b12','تحتاج مراجعة متوسطة لبعض الأجزاء']:sc>=50?['مقبول','#a77b12','تحتاج مذاكرة جادة ومراجعة شاملة للمادة']:sc>=30?['ضعيف','#a31616','تحتاج إعادة مذاكرة المادة كاملة']:['ضعيف جداً','#a31616','ابدأ مذاكرة المادة من البداية'];
-  const by={}; d.forEach(r=>{const b=r.subject.replace(/[23]$/,'');const o=by[b]=by[b]||{n:0,t:0,best:0};o.n++;o.t+=r.score;o.best=Math.max(o.best,r.score)});
+  const by={}; d.forEach(r=>{const b=r.subject.replace(/[234]$/,'');const o=by[b]=by[b]||{n:0,t:0,best:0};o.n++;o.t+=r.score;o.best=Math.max(o.best,r.score)});
   const assess=SUBJECTS.filter(s=>by[s.k]).map(s=>{const o=by[s.k],g=grade(o.best);return `<div class="file"><div class="n">${esc(s.t)}<small style="display:block;font-weight:400;color:#667">${AR(o.n)} ${o.n===1?'محاولة':'محاولات'} · متوسط ${AR(Math.round(o.t/o.n))} / ١٠٠ · التقييم على أساس أفضل درجة</small><small style="display:block;font-weight:400;color:#667">${g[2]}</small></div><b style="color:${g[1]}">${g[0]}<small style="display:block;font-weight:400">${AR(o.best)} / ١٠٠</small></b></div>`}).join('');
   $('.wrap').innerHTML=(assess?'<h2>تقييم مستواك في المواد</h2>'+assess+'<h2>كل المحاولات</h2>':'')+(d.length?d.map(r=>`<div class="file"><div class="n">${esc(exName(r.subject))}<small style="display:block;font-weight:400;color:#667">${fmt(r.created_at)}</small></div><b>${AR(r.score)} / ١٠٠</b><span style="color:#667">${AR(r.correct)}/${AR(r.total)} · تلميحات: ${AR(r.hints_used||0)}</span></div>`).join(''):'<div class="notice">لم تُجرِ أي امتحان بعد. ستجد الامتحان داخل كل مادة.</div>');
 }
