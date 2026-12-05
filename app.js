@@ -103,10 +103,14 @@ async function apkUpd(){
     $('#updl').onclick=()=>{const u=$('#updu');u.textContent=m.url;u.style.display='block';toast('إن لم يفتح المتصفح، انسخ الرابط الظاهر');window.location.href=m.url};
   }catch(e){}
 }
+const TG_LINK=(typeof window!=='undefined'&&window.JW_LINKS&&window.JW_LINKS.telegram)||'';
+function tgCard(){ if(!TG_LINK) return '';
+  return `<div class="card" style="display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:#e8f6fd;border:1px solid #b6e3f5"><div style="font-weight:700">عندك سؤال أو مشكلة؟<small style="display:block;font-weight:400;color:#41606b">كلّمنا على تليجرام وهنرد عليك بسرعة</small></div><a href="${esc(TG_LINK)}" target="_blank" rel="noopener" style="background:#229ED9;color:#fff;text-decoration:none;padding:12px 18px;border-radius:12px;font-weight:700;display:inline-block">كلّمنا على تليجرام</a></div>` }
 function homeView(){
   const topBtns = '<button id="bell" aria-label="الإشعارات">🔔<span class="bdg" id="bdg"></span></button>'+(me.is_admin?'<button id="adm">الإدارة</button>':'')+'<button id="out">خروج</button>';
   app.innerHTML = head('جوهر', topBtns)+`<div class="wrap">
    ${(()=>{const l=lsget(lastKey(),null); if(!l||!files.find(x=>x.id===l.fid))return ''; const p=lsget(posKey(l.fid),1); return `<button class="subj cont" id="cont"><span class="t">متابعة القراءة<small>${esc(l.sname)} - ${esc(l.title)}${p>1?' (صفحة '+p+')':''}</small></span></button>`})()}
+   ${tgCard()}
    <input type="search" id="srch" class="srch" placeholder="ابحث عن ملف أو مادة…">
    <div id="sres"></div>
    <button class="subj" id="dlb"><span class="t">التنزيلات</span><span class="c" id="dlc">…</span></button>
@@ -149,7 +153,7 @@ function subjectView(k){
      <button class="btn p" data-r="${f.id}">قراءة</button><button class="btn s" data-d="${f.id}">تنزيل</button><div class="dv"><button class="btn" data-sv="${f.id}">حفظ على الجهاز</button><button class="btn" data-ob="${f.id}">فتح في المتصفح</button></div></div>`).join('')||'<div class="notice">لا توجد ملفات في هذه المادة بعد، ستُضاف قريبًا إن شاء الله.</div>'}
    </div>`;
   $('#bk').onclick=homeView;
-  examCard(k,s);
+  examCard(k,s); partsSection(k,s);
   app.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>readFile(list.find(f=>f.id===b.dataset.r),s));
   app.querySelectorAll('[data-sv]').forEach(b=>b.onclick=()=>saveDevice(list.find(f=>f.id===b.dataset.sv),b));
   app.querySelectorAll('[data-ob]').forEach(b=>b.onclick=()=>openBrowser(list.find(f=>f.id===b.dataset.ob),b));
@@ -159,7 +163,7 @@ function subjectView(k){
 
 /* ---------- exams (multiple choice, graded on the server) ---------- */
 const AR=n=>String(n).replace(/\d/g,d=>'٠١٢٣٤٥٦٧٨٩'[d]);
-const exName=sub=>{const b=sub.replace(/[234]$/,''),t=(SUBJECTS.find(x=>x.k===b)||{}).t||b;return t+(sub.endsWith('2')?' - الامتحان الثاني':sub.endsWith('3')?' - امتحان سريع':sub.endsWith('4')?' - الامتحان الشامل':' - الامتحان الأول')};
+const exName=sub=>{const pm=String(sub).match(/^(.*)p(\d+)$/); if(pm){const bb=(SUBJECTS.find(x=>x.k===pm[1])||{}).t||pm[1];return bb+' - الجزء '+AR(+pm[2])} const b=sub.replace(/[234]$/,''),t=(SUBJECTS.find(x=>x.k===b)||{}).t||b;return t+(sub.endsWith('2')?' - الامتحان الثاني':sub.endsWith('3')?' - امتحان سريع':sub.endsWith('4')?' - الامتحان الشامل':' - الامتحان الأول')};
 async function examCard(k,s){
   const w=app.querySelector('.wrap'); if(!w) return;
   let exs=[],lasts={};
@@ -177,7 +181,29 @@ async function examCard(k,s){
   });
   w.insertBefore(frag,w.firstChild);
 }
-async function examView(k,s,ex){
+/* ---------- book-part exams (10 questions per 50-page part) ---------- */
+const partNo=sub=>{const m=String(sub).match(/p(\d+)$/); return m?+m[1]:0};
+async function partsSection(k,s){
+  const w=app.querySelector('.wrap'); if(!w) return;
+  let exs=[],lasts={};
+  try{
+    const r=await sb.from('exams').select('subject,title,questions').like('subject',k+'p%');
+    exs=(r.data||[]).sort((a,b)=>partNo(a.subject)-partNo(b.subject));
+    if(exs.length){ const q=await sb.from('exam_results').select('subject,score,correct,total,created_at').like('subject',k+'p%').eq('user_id',me.id).order('created_at',{ascending:false}); (q.data||[]).forEach(x=>{ if(!lasts[x.subject]) lasts[x.subject]=x }) }
+  }catch(e){}
+  if(!exs.length||!app.querySelector('.wrap')) return;
+  const box=document.createElement('div');
+  box.innerHTML='<h2 style="margin:20px 4px 8px">امتحانات أجزاء الكتاب</h2><div class="notice small">ذاكر جزءًا من الكتاب ثم امتحن عليه وحده: ١٠ أسئلة من صفحات الجزء، بنفس نظام التصحيح والشرح والتلميحات.</div>';
+  exs.forEach(ex=>{
+    const last=lasts[ex.subject]||null, n=(ex.questions||[]).length;
+    const d=document.createElement('div'); d.className='file exam';
+    d.innerHTML=`<div class="n">📖 ${esc(ex.title||'امتحان جزء من الكتاب')}<small style="display:block;font-weight:400;color:#667">امتحان جزء من الكتاب · ${AR(n)} أسئلة · الدرجة من ١٠٠${last?' · آخر درجة: '+AR(last.score)+' / ١٠٠':''}</small></div><button class="btn p">${last?'إعادة':'ابدأ'}</button>`;
+    d.querySelector('button').onclick=()=>examView(ex.subject,s,ex,k);
+    box.appendChild(d);
+  });
+  w.appendChild(box);
+}
+async function examView(k,s,ex,backTo){
   const Q=ex.questions||[], ans=new Array(Q.length).fill(null), hints={};
   let att=null, left=3;
   try{ const r=await sb.rpc('start_exam',{p_subject:k}); if(r.error||!r.data) throw r.error||1; att=r.data.attempt; left=r.data.hints_left }catch(e){ toast('تعذر بدء الامتحان، تأكد من الاتصال'); return }
@@ -189,7 +215,7 @@ async function examView(k,s,ex){
    <button class="btn p" id="xs" style="width:100%;margin-bottom:24px">إنهاء وتسليم</button></div>`;
   const prog=()=>{const c=ans.filter(a=>a!==null).length; $('#xp').textContent='أجبت عن '+AR(c)+' من '+AR(Q.length)+' · التلميحات المتبقية: '+AR(left)};
   prog();
-  $('#bk').onclick=async()=>{ if(ans.some(a=>a!==null)&&!await askc('الخروج يلغي إجاباتك. متأكد؟'))return; subjectView(k.replace(/[234]$/,'')) };
+  $('#bk').onclick=async()=>{ if(ans.some(a=>a!==null)&&!await askc('الخروج يلغي إجاباتك. متأكد؟'))return; subjectView(backTo||k.replace(/[234]$/,'')) };
   app.querySelectorAll('input[type=radio]').forEach(r=>r.onchange=async()=>{
     const i=+r.name.slice(1), j=+r.value, card=$('#xq'+i), ins=[...card.querySelectorAll('input')];
     if(ans[i]!==null) return;
@@ -220,12 +246,12 @@ async function examView(k,s,ex){
     $('#xs').disabled=true; $('#xe').textContent='';
     let r; try{ r=await sb.rpc('submit_exam',{p_attempt:att,p_answers:ans}) }catch(e){ r={error:e} }
     if(r.error||!r.data){ $('#xe').textContent='تعذر التسليم، تأكد من الاتصال وحاول مرة أخرى'; $('#xs').disabled=false; return }
-    examResult(k,s,ex,r.data);
+    examResult(k,s,ex,r.data,backTo);
   };
 }
 function confetti(card){ if(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches) return; const c=document.createElement('div'); c.className='cf'; const cols=['#0f7b4f','#e0a800','#d9534f','#2a7de1','#8e44ad','#16a085']; for(let t=0;t<18;t++){ const p=document.createElement('i'); p.style.setProperty('--x',(Math.random()*260-130)+'px'); p.style.setProperty('--y',(-40-Math.random()*80)+'px'); p.style.setProperty('--r',(Math.random()*720-360)+'deg'); p.style.background=cols[t%cols.length]; p.style.animationDelay=(Math.random()*.15)+'s'; c.appendChild(p) } card.appendChild(c); setTimeout(()=>c.remove(),1500) }
 function cheer(sc){ return sc>=90?'ما شاء الله، أداءٌ متميّز! أنت على أتمّ الاستعداد، فواصل بثباتك وتفوّقك.':sc>=75?'أحسنت! مستوى جيد جدًا، وبمراجعة يسيرة للأخطاء ستبلغ الإتقان بإذن الله.':sc>=60?'نتيجة طيبة وأساس متين. راجع مواضع الخطأ وأعد المحاولة، وستجد التقدم واضحًا.':sc>=50?'بداية مشجّعة، وأنت على الطريق الصحيح. مزيد من المراجعة وستتحسن نتيجتك بإذن الله.':'لا تحزن، فهذه محاولة للتعلّم لا حكم نهائي. راجع الكتاب بهدوء وأعد الامتحان، فالمثابرة تصنع الفارق.' }
-function examResult(k,s,ex,res){
+function examResult(k,s,ex,res,backTo){
   const Q=ex.questions||[], wrong=(res.review||[]).filter(x=>x.a!==x.k);
   const col=res.score>=85?'#0f7b4f':res.score>=60?'#a77b12':'#a31616';
   app.innerHTML=head('نتيجة الامتحان','<button id="bk">رجوع</button>')+`<div class="wrap">
@@ -235,7 +261,7 @@ function examResult(k,s,ex,res){
    ${wrong.map(x=>{const q=Q[x.i]||{o:[]};return `<div class="card xq"><div class="xt"><b>${AR(x.i+1)}.</b> ${esc(q.q)}</div>
      <div class="xw">${x.a===null?'لم تُجب':'إجابتك: '+esc(q.o[x.a])}</div><div class="xc">الصحيح: ${esc(q.o[x.k])}</div>${x.n?`<div class="xn">${esc(x.n)}</div>`:''}</div>`}).join('')}
    </div>`;
-  $('#bk').onclick=()=>subjectView(k.replace(/[234]$/,'')); $('#xb').onclick=()=>subjectView(k.replace(/[234]$/,'')); $('#xr').onclick=()=>examView(k,s,ex);
+  $('#bk').onclick=()=>subjectView(backTo||k.replace(/[234]$/,'')); $('#xb').onclick=()=>subjectView(backTo||k.replace(/[234]$/,'')); $('#xr').onclick=()=>examView(k,s,ex,backTo);
 }
 async function myResultsView(){
   app.innerHTML=head('نتائجي','<button id="bk">رجوع</button>')+'<div class="wrap"><div class="vload" style="color:#666">…</div></div>';
@@ -243,7 +269,7 @@ async function myResultsView(){
   let d=[],err=null; try{ const r=await sb.from('exam_results').select('subject,score,correct,total,hints_used,created_at').eq('user_id',me.id).order('created_at',{ascending:false}); d=r.data||[]; err=r.error }catch(e){err=e}
   if(err){ $('.wrap').innerHTML='<div class="notice">تعذر التحميل، حاول لاحقًا</div>'; return }
   const grade=sc=>sc>=85?['ممتاز','#0f7b4f','لا تحتاج سوى مراجعة خفيفة قبل الامتحان']:sc>=75?['جيد جداً','#0f7b4f','تحتاج مراجعة خفيفة لمواضع الخطأ']:sc>=65?['جيد','#a77b12','تحتاج مراجعة متوسطة لبعض الأجزاء']:sc>=50?['مقبول','#a77b12','تحتاج مذاكرة جادة ومراجعة شاملة للمادة']:sc>=30?['ضعيف','#a31616','تحتاج إعادة مذاكرة المادة كاملة']:['ضعيف جداً','#a31616','ابدأ مذاكرة المادة من البداية'];
-  const by={}; d.forEach(r=>{const b=r.subject.replace(/[234]$/,'');const o=by[b]=by[b]||{n:0,t:0,best:0};o.n++;o.t+=r.score;o.best=Math.max(o.best,r.score)});
+  const by={}; d.filter(r=>!/p\d+$/.test(r.subject)).forEach(r=>{const b=r.subject.replace(/[234]$/,'');const o=by[b]=by[b]||{n:0,t:0,best:0};o.n++;o.t+=r.score;o.best=Math.max(o.best,r.score)});
   const assess=SUBJECTS.filter(s=>by[s.k]).map(s=>{const o=by[s.k],g=grade(o.best);return `<div class="file"><div class="n">${esc(s.t)}<small style="display:block;font-weight:400;color:#667">${AR(o.n)} ${o.n===1?'محاولة':'محاولات'} · متوسط ${AR(Math.round(o.t/o.n))} / ١٠٠ · التقييم على أساس أفضل درجة</small><small style="display:block;font-weight:400;color:#667">${g[2]}</small></div><b style="color:${g[1]}">${g[0]}<small style="display:block;font-weight:400">${AR(o.best)} / ١٠٠</small></b></div>`}).join('');
   $('.wrap').innerHTML=(assess?'<h2>تقييم مستواك في المواد</h2>'+assess+'<h2>كل المحاولات</h2>':'')+(d.length?d.map(r=>`<div class="file"><div class="n">${esc(exName(r.subject))}<small style="display:block;font-weight:400;color:#667">${fmt(r.created_at)}</small></div><b>${AR(r.score)} / ١٠٠</b><span style="color:#667">${AR(r.correct)}/${AR(r.total)} · تلميحات: ${AR(r.hints_used||0)}</span></div>`).join(''):'<div class="notice">لم تُجرِ أي امتحان بعد. ستجد الامتحان داخل كل مادة.</div>');
 }
@@ -255,7 +281,7 @@ async function adminExams(){
   try{ const a=await sb.from('exam_results').select('user_id,subject,score').limit(10000); const ex=await sb.from('exams').select('subject'); const by={};
     (ex.data||[]).forEach(e=>by[e.subject]={u:new Set(),n:0,t:0});
     (a.data||[]).forEach(r=>{const o=by[r.subject]||(by[r.subject]={u:new Set(),n:0,t:0});o.u.add(r.user_id);o.n++;o.t+=r.score});
-    const ks=Object.keys(by);
+    const ks=Object.keys(by).filter(k=>!/p\d+$/.test(k));
     sum=ks.map(k=>`<div class="card xsum"><b>${esc(exName(k))}</b><div class="stats"><div class="stat"><b>${by[k].u.size}</b><span>طالب أدّى الامتحان</span></div><div class="stat"><b>${by[k].n}</b><span>عدد المحاولات</span></div><div class="stat"><b>${by[k].n?Math.round(by[k].t/by[k].n):'—'}</b><span>متوسط الدرجة</span></div></div></div>`).join('');
   }catch(e){}
   box.innerHTML=sum+((data||[]).length?`<div class="tw"><table><tr><th>الاسم</th><th>المستخدم</th><th>المادة</th><th>الدرجة</th><th>تلميحات</th><th>التاريخ</th></tr>${data.map(r=>`<tr><td>${esc(r.profiles?r.profiles.name:'؟')}</td><td dir="ltr">${esc(r.profiles?r.profiles.username:'')}</td><td>${esc(exName(r.subject))}</td><td>${r.score} / 100 (${r.correct}/${r.total})</td><td>${r.hints_used||0}</td><td>${fmt(r.created_at)}</td></tr>`).join('')}</table></div>`:'<div class="notice small">لا توجد نتائج بعد</div>');
