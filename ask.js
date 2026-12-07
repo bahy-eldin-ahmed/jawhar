@@ -140,6 +140,21 @@ export function searchIndexes(list, query) {
   return { hits: out, uniq };
 }
 
+/* ---------- زرار الرجوع في التليفون ---------- */
+let _askPop = null;
+function askHistory(onBack) {
+  if (_askPop) { window.removeEventListener('popstate', _askPop); _askPop = null; }
+  try { history.pushState({ jw: 'ask' }, '', location.href); } catch (e) {}
+  _askPop = () => {
+    const vx = document.getElementById('vx');
+    if (vx) { vx.click(); try { history.pushState({ jw: 'ask' }, '', location.href); } catch (e) {} return; }
+    window.removeEventListener('popstate', _askPop);
+    _askPop = null;
+    if (onBack) onBack();
+  };
+  window.addEventListener('popstate', _askPop);
+}
+
 /* ---------- الواجهة ---------- */
 function hl(txt, qtok, esc) {
   const set = new Set(qtok);
@@ -155,7 +170,7 @@ export function askView(deps) {
   const st = { subj: startSubj, log: [], busy: false };
   const EXAMPLES = ['الحجز على الثمار', 'عقد الوكالة', 'الحساب الجاري', 'شروط التنفيذ في مواجهة الغير'];
 
-  app.innerHTML = head('اسأل جوهر', '<button id="bk">رجوع</button>') + `<div class="wrap ask">
+  app.innerHTML = head('اسأل جوهر') + `<div class="wrap ask">
     <div class="notice small">اكتب سؤالك في أي مسألة من كتب المواد، وهجيب لك أقرب الكلام من الكتب نفسها: نص المقطع، واسم الملف، ورقم الصفحة، وزرار يفتح الصفحة دي في الكتاب. البحث بيحصل في كتب المواد اللي في التطبيق بس.</div>
     <div class="chips" id="chips"></div>
     <div class="asklog" id="asklog"></div>
@@ -166,7 +181,6 @@ export function askView(deps) {
 
   const $ = s => app.querySelector(s);
   const logEl = $('#asklog'), chipsEl = $('#chips'), input = $('#askq');
-  $('#bk').onclick = () => onBack && onBack();
 
   const chipList = [{ k: 'all', t: 'كل المواد' }].concat(SUBJECTS.map(s => ({ k: s.k, t: s.t })));
   function paintChips() {
@@ -245,5 +259,6 @@ export function askView(deps) {
   paintChips();
   paint(false);
   input.focus();
+  askHistory(onBack);
   if (deps.autoAsk) ask(deps.autoAsk);
 }
