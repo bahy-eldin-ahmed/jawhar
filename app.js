@@ -1,5 +1,6 @@
 import * as pdfjs from 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.min.mjs';
 pdfjs.GlobalWorkerOptions.workerSrc = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs';
+import { askView } from './ask.js';
 const URL_ = 'https://cmjhladtssulhxugsxjb.supabase.co';
 const KEY = 'sb_publishable_gsu_92rjBfTo7y4VU3MEMw_ry279rFu';
 const sb = supabase.createClient(URL_, KEY, {auth:{persistSession:true,autoRefreshToken:true}});
@@ -110,6 +111,7 @@ function homeView(){
   const topBtns = '<button id="bell" aria-label="الإشعارات">🔔<span class="bdg" id="bdg"></span></button>'+(me.is_admin?'<button id="adm">الإدارة</button>':'')+'<button id="out">خروج</button>';
   app.innerHTML = head('جوهر', topBtns)+`<div class="wrap">
    ${(()=>{const l=lsget(lastKey(),null); if(!l||!files.find(x=>x.id===l.fid))return ''; const p=lsget(posKey(l.fid),1); return `<button class="subj cont" id="cont"><span class="t">متابعة القراءة<small>${esc(l.sname)} - ${esc(l.title)}${p>1?' (صفحة '+p+')':''}</small></span></button>`})()}
+   <button class="subj ask" id="askb"><span class="t">اسأل جوهر<small>اكتب أي سؤال وهجيب لك الجواب من كتب المواد، مع اسم الملف ورقم الصفحة</small></span></button>
    ${tgCard()}
    <input type="search" id="srch" class="srch" placeholder="ابحث عن ملف أو مادة…">
    <div id="sres"></div>
@@ -126,6 +128,7 @@ function homeView(){
    <div class="credit">فكرة وإشراف: بهي الدين | Bahy El Din</div></div>`;
   app.querySelectorAll('.subj[data-k]').forEach(b=>b.onclick=()=>subjectView(b.dataset.k));
   $('#out').onclick=async()=>{try{await sb.auth.signOut()}catch(e){} localStorage.removeItem('jw_me');me=null;authView()};
+  $('#askb').onclick=askHome;
   $('#dlb').onclick=downloadsView;
   $('#msgb').onclick=messagesView; $('#resb').onclick=myResultsView;
   pubRatings(); bellBadge(); $('#bell').onclick=bellView;
@@ -149,10 +152,12 @@ function homeView(){
 function subjectView(k){
   const s=SUBJECTS.find(x=>x.k===k), list=files.filter(f=>f.subject===k);
   app.innerHTML = head(s.t,'<button id="bk">رجوع</button>')+`<div class="wrap">
+   <button class="subj ask" id="asksub"><span class="t">اسأل جوهر في المادة دي<small>اسأل أي سؤال وهجيب لك أقرب الكلام من ملفات ${esc(s.t)}</small></span></button>
    ${list.map(f=>`<div class="file"><div class="n">${esc(f.title)}</div>
      <button class="btn p" data-r="${f.id}">قراءة</button><button class="btn s" data-d="${f.id}">تنزيل</button><div class="dv"><button class="btn" data-sv="${f.id}">حفظ على الجهاز</button><button class="btn" data-ob="${f.id}">فتح في المتصفح</button></div></div>`).join('')||'<div class="notice">لا توجد ملفات في هذه المادة بعد، ستُضاف قريبًا إن شاء الله.</div>'}
    </div>`;
   $('#bk').onclick=homeView;
+  $('#asksub').onclick=()=>askHome(k);
   examCard(k,s); partsSection(k,s);
   app.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>readFile(list.find(f=>f.id===b.dataset.r),s));
   app.querySelectorAll('[data-sv]').forEach(b=>b.onclick=()=>saveDevice(list.find(f=>f.id===b.dataset.sv),b));
@@ -412,7 +417,11 @@ let curFile=null, saveT=null;
 
 let zoom=1, curDoc=null, io=null, curPage=1, baseRatio=1.414;
 const ZMIN=.5, ZMAX=4;
-async function readFile(f,s){
+function askHome(subject){
+  askView({app,head,esc,SUBJECTS,files,readFile,toast,onBack:subject?()=>subjectView(subject):homeView,subject:subject||'',
+    indexUrl:k=>signed('ask-index/ask-'+k+'.json')});
+}
+async function readFile(f,s,startPage){
   const v=document.createElement('div'); v.id='viewer';
   v.innerHTML=`<div class="vt"><button id="vx" aria-label="إغلاق">✕</button><button id="vd" aria-label="الوضع الليلي" title="الوضع الليلي">🌙</button><button id="vs" aria-label="وضع القراءة" title="وضع القراءة">📖</button><button id="vf" aria-label="ملء الشاشة" title="ملء الشاشة"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button><div class="tt">${esc(f.title)}<small>${esc(s.t)}</small></div></div>
   <div id="pages"><div id="pgin"><div class="vload">جارٍ التحميل…</div></div></div>
@@ -443,7 +452,8 @@ async function readFile(f,s){
     box.addEventListener('scroll',()=>{ const h=pageH(); if(!h)return; const n=Math.min(curDoc.numPages,Math.max(1,Math.floor((box.scrollTop+box.clientHeight/3-8)/h)+1)); if(n!==curPage){curPage=n;$('#vi').value=n;saveSoon()} },{passive:true});
     pinch(box);
     lsset(lastKey(),{fid:f.id,title:f.title,sname:s.t,subject:f.subject});
-    const sp=lsget(posKey(f.id),1); if(sp>1&&sp<=curDoc.numPages){ gotoPage(sp); toast('رجعت لآخر صفحة قرأتها: '+sp) }
+    if(startPage&&startPage>=1&&startPage<=curDoc.numPages){ gotoPage(startPage); toast('فتحنا صفحة '+AR(startPage)+' من '+AR(curDoc.numPages)) }
+    else { const sp=lsget(posKey(f.id),1); if(sp>1&&sp<=curDoc.numPages){ gotoPage(sp); toast('رجعت لآخر صفحة قرأتها: '+sp) } }
   }catch(e){ $('#pgin').innerHTML='<div class="vload">تعذر فتح الملف</div>' }
 }
 function saveSoon(){ clearTimeout(saveT); saveT=setTimeout(saveNow,600) }
