@@ -140,20 +140,6 @@ export function searchIndexes(list, query) {
   return { hits: out, uniq };
 }
 
-/* ---------- زرار الرجوع في التليفون ---------- */
-let _askPop = null;
-function askHistory(onBack) {
-  if (_askPop) { window.removeEventListener('popstate', _askPop); _askPop = null; }
-  try { history.pushState({ jw: 'ask' }, '', location.href); } catch (e) {}
-  _askPop = () => {
-    const vx = document.getElementById('vx');
-    if (vx) { vx.click(); try { history.pushState({ jw: 'ask' }, '', location.href); } catch (e) {} return; }
-    window.removeEventListener('popstate', _askPop);
-    _askPop = null;
-    if (onBack) onBack();
-  };
-  window.addEventListener('popstate', _askPop);
-}
 
 /* ---------- الواجهة ---------- */
 function hl(txt, qtok, esc) {
@@ -259,6 +245,6 @@ export function askView(deps) {
   paintChips();
   paint(false);
   input.focus();
-  askHistory(onBack);
+  if (deps.pushBack) deps.pushBack(onBack);
   if (deps.autoAsk) ask(deps.autoAsk);
 }
