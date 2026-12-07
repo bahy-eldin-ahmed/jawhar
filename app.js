@@ -17,6 +17,17 @@ const app = $('#app');
 const esc = s => String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let me=null, files=[];
 function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('on'),2800)}
+/* ---------- زرار رجوع التليفون ---------- */
+const _bs=[]; let _navBack=false;
+function pushBack(fn,force){
+  if(_navBack&&!force) return false;
+  try{ history.pushState({jw:_bs.length+1},''); }catch(e){ return false }
+  _bs.push(fn); return true;
+}
+function replaceBack(fn){ if(_bs.length) _bs[_bs.length-1]=fn; else pushBack(fn); }
+function backOnce(){ if(!_bs.length) return false; try{ history.back(); return true }catch(e){ const fn=_bs.pop(); if(fn){ _navBack=true; try{ fn() } finally{ _navBack=false } } return false } }
+window.addEventListener('popstate',()=>{ const fn=_bs.pop(); if(!fn) return; _navBack=true; try{ fn() } finally{ _navBack=false } });
+
 const fmt = d => d ? new Date(d).toLocaleString('ar-EG',{dateStyle:'short',timeStyle:'short'}) : '—';
 
 const RECORD_NOTICE = 'يُسجَّل في التطبيق: الاسم واسم المستخدم، وتاريخ التسجيل وآخر فتح، وقراءة الملفات وتنزيلها، لغرض الإحصاء فقط. لا تُحفظ كلمة المرور إلا مشفّرة.';
@@ -151,12 +162,12 @@ function homeView(){
 }
 function subjectView(k){
   const s=SUBJECTS.find(x=>x.k===k), list=files.filter(f=>f.subject===k);
-  app.innerHTML = head(s.t,'<button id="bk">رجوع</button>')+`<div class="wrap">
+  app.innerHTML = head(s.t)+`<div class="wrap">
    <button class="subj ask" id="asksub"><span class="t">اسأل جوهر في المادة دي<small>اسأل أي سؤال وهجيب لك أقرب الكلام من ملفات ${esc(s.t)}</small></span></button>
    ${list.map(f=>`<div class="file"><div class="n">${esc(f.title)}</div>
      <button class="btn p" data-r="${f.id}">قراءة</button><button class="btn s" data-d="${f.id}">تنزيل</button><div class="dv"><button class="btn" data-sv="${f.id}">حفظ على الجهاز</button><button class="btn" data-ob="${f.id}">فتح في المتصفح</button></div></div>`).join('')||'<div class="notice">لا توجد ملفات في هذه المادة بعد، ستُضاف قريبًا إن شاء الله.</div>'}
    </div>`;
-  $('#bk').onclick=homeView;
+  pushBack(()=>homeView());
   $('#asksub').onclick=()=>askHome(k);
   examCard(k,s); partsSection(k,s);
   app.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>readFile(list.find(f=>f.id===b.dataset.r),s));
@@ -212,7 +223,7 @@ async function examView(k,s,ex,backTo){
   const Q=ex.questions||[], ans=new Array(Q.length).fill(null), hints={};
   let att=null, left=3;
   try{ const r=await sb.rpc('start_exam',{p_subject:k}); if(r.error||!r.data) throw r.error||1; att=r.data.attempt; left=r.data.hints_left }catch(e){ toast('تعذر بدء الامتحان، تأكد من الاتصال'); return }
-  app.innerHTML=head(ex.title||'امتحان','<button id="bk">رجوع</button>')+`<div class="wrap">
+  app.innerHTML=head(ex.title||'امتحان')+`<div class="wrap">
    <div class="notice small">اختر إجابة واحدة لكل سؤال. لديك ٣ تلميحات فقط في هذه المحاولة (زر «مساعدة» تحت السؤال). بمجرد اختيارك للإجابة تظهر لك صحيحة أم خاطئة، وتُقفل ولا يمكن تغييرها. درجتك من ١٠٠ تظهر بعد التسليم. يمكنك إعادة الامتحان لاحقًا.</div>
    <div class="exprog" id="xp"></div>
    ${Q.map((q,i)=>`<div class="card xq" id="xq${i}"><div class="xt"><b>${AR(i+1)}.</b> ${esc(q.q)}</div>${(q.o||[]).map((o,j)=>`<label class="xo"><input type="radio" name="q${i}" value="${j}"><span>${esc(o)}</span></label>`).join('')}<button class="btn s xh" data-h="${i}">💡 مساعدة</button><div class="xhint" id="xh${i}"></div></div>`).join('')}
@@ -220,7 +231,8 @@ async function examView(k,s,ex,backTo){
    <button class="btn p" id="xs" style="width:100%;margin-bottom:24px">إنهاء وتسليم</button></div>`;
   const prog=()=>{const c=ans.filter(a=>a!==null).length; $('#xp').textContent='أجبت عن '+AR(c)+' من '+AR(Q.length)+' · التلميحات المتبقية: '+AR(left)};
   prog();
-  $('#bk').onclick=async()=>{ if(ans.some(a=>a!==null)&&!await askc('الخروج يلغي إجاباتك. متأكد؟'))return; subjectView(backTo||k.replace(/[234]$/,'')) };
+  const exBack=async()=>{ if(ans.some(a=>a!==null)&&!await askc('الخروج يلغي إجاباتك. متأكد؟')){ pushBack(exBack,true); return } subjectView(backTo||k.replace(/[234]$/,'')) };
+  pushBack(exBack);
   app.querySelectorAll('input[type=radio]').forEach(r=>r.onchange=async()=>{
     const i=+r.name.slice(1), j=+r.value, card=$('#xq'+i), ins=[...card.querySelectorAll('input')];
     if(ans[i]!==null) return;
@@ -259,18 +271,18 @@ function cheer(sc){ return sc>=90?'ما شاء الله، أداءٌ متميّ�
 function examResult(k,s,ex,res,backTo){
   const Q=ex.questions||[], wrong=(res.review||[]).filter(x=>x.a!==x.k);
   const col=res.score>=85?'#0f7b4f':res.score>=60?'#a77b12':'#a31616';
-  app.innerHTML=head('نتيجة الامتحان','<button id="bk">رجوع</button>')+`<div class="wrap">
+  app.innerHTML=head('نتيجة الامتحان')+`<div class="wrap">
    <div class="card xres"><div class="xs" style="color:${col}">${AR(res.score)} <small>/ ١٠٠</small></div><div>${AR(res.correct)} إجابة صحيحة من ${AR(res.total)}</div><div class="xcheer">${cheer(res.score)}</div></div>
-   <div class="row2"><button class="btn p" id="xr">إعادة الامتحان</button><button class="btn s" id="xb">رجوع للمادة</button></div>
+   <div class="row2"><button class="btn p" id="xr">إعادة الامتحان</button></div>
    <h2>${wrong.length?'الأسئلة التي أخطأت فيها أو تركتها':'ممتاز، كل الإجابات صحيحة'}</h2>
    ${wrong.map(x=>{const q=Q[x.i]||{o:[]};return `<div class="card xq"><div class="xt"><b>${AR(x.i+1)}.</b> ${esc(q.q)}</div>
      <div class="xw">${x.a===null?'لم تُجب':'إجابتك: '+esc(q.o[x.a])}</div><div class="xc">الصحيح: ${esc(q.o[x.k])}</div>${x.n?`<div class="xn">${esc(x.n)}</div>`:''}</div>`}).join('')}
    </div>`;
-  $('#bk').onclick=()=>subjectView(backTo||k.replace(/[234]$/,'')); $('#xb').onclick=()=>subjectView(backTo||k.replace(/[234]$/,'')); $('#xr').onclick=()=>examView(k,s,ex,backTo);
+  replaceBack(()=>subjectView(backTo||k.replace(/[234]$/,''))); $('#xr').onclick=()=>examView(k,s,ex,backTo);
 }
 async function myResultsView(){
-  app.innerHTML=head('نتائجي','<button id="bk">رجوع</button>')+'<div class="wrap"><div class="vload" style="color:#666">…</div></div>';
-  $('#bk').onclick=homeView;
+  app.innerHTML=head('نتائجي')+'<div class="wrap"><div class="vload" style="color:#666">…</div></div>';
+  pushBack(()=>homeView());
   let d=[],err=null; try{ const r=await sb.from('exam_results').select('subject,score,correct,total,hints_used,created_at').eq('user_id',me.id).order('created_at',{ascending:false}); d=r.data||[]; err=r.error }catch(e){err=e}
   if(err){ $('.wrap').innerHTML='<div class="notice">تعذر التحميل، حاول لاحقًا</div>'; return }
   const grade=sc=>sc>=85?['ممتاز','#0f7b4f','لا تحتاج سوى مراجعة خفيفة قبل الامتحان']:sc>=75?['جيد جداً','#0f7b4f','تحتاج مراجعة خفيفة لمواضع الخطأ']:sc>=65?['جيد','#a77b12','تحتاج مراجعة متوسطة لبعض الأجزاء']:sc>=50?['مقبول','#a77b12','تحتاج مذاكرة جادة ومراجعة شاملة للمادة']:sc>=30?['ضعيف','#a31616','تحتاج إعادة مذاكرة المادة كاملة']:['ضعيف جداً','#a31616','ابدأ مذاكرة المادة من البداية'];
@@ -327,8 +339,8 @@ async function bellBadge(){
   b.textContent=n?AR(n>99?99:n):''; b.style.display=n?'flex':'none';
 }
 async function bellView(){
-  app.innerHTML=head('الإشعارات','<button id="bk">رجوع</button>')+'<div class="wrap"><div class="vload" style="color:#666">…</div></div>';
-  $('#bk').onclick=homeView;
+  app.innerHTML=head('الإشعارات')+'<div class="wrap"><div class="vload" style="color:#666">…</div></div>';
+  pushBack(()=>homeView());
   const items=await bellItems(); const seen=lsget(bellKey(),Date.now());
   lsset(bellKey(),Date.now());
   const ic={file:'📄',exam:'📝',note:'📢'}, lb={file:'ملف جديد',exam:'امتحان',note:'إشعار'};
@@ -339,8 +351,8 @@ async function bellView(){
     if(x.t==='file'&&x.f) readFile(x.f,s||{t:''}); else if(s) subjectView(x.subject); else if(x.t==='note') return; else homeView() });
 }
 async function downloadsView(){
-  app.innerHTML=head('التنزيلات','<button id="bk">رجوع</button>')+'<div class="wrap"><div class="vload" style="color:#666">…</div></div>';
-  $('#bk').onclick=homeView;
+  app.innerHTML=head('التنزيلات')+'<div class="wrap"><div class="vload" style="color:#666">…</div></div>';
+  pushBack(()=>homeView());
   let list=[]; try{list=await dlList()}catch(e){}
   const w=$('.wrap');
   if(!list.length){ w.innerHTML='<div class="notice">لا توجد ملفات محمّلة. اضغط «تنزيل» على أي ملف ليُحفظ هنا ويُفتح من غير إنترنت. هذه التنزيلات خاصة بحسابك وداخل التطبيق فقط.</div>'; return }
@@ -418,19 +430,13 @@ let curFile=null, saveT=null;
 let zoom=1, curDoc=null, io=null, curPage=1, baseRatio=1.414;
 const ZMIN=.5, ZMAX=4;
 function askHome(subject){
-  askView({app,head,esc,SUBJECTS,files,readFile,toast,onBack:subject?()=>subjectView(subject):homeView,subject:subject||'',
+  askView({app,head,esc,SUBJECTS,files,readFile,toast,pushBack,onBack:subject?()=>subjectView(subject):homeView,subject:subject||'',
     indexUrl:k=>signed('ask-index/ask-'+k+'.json')});
 }
-let _rdPop=null, _rdPushed=false;
-function rdHistory(){
-  if(document.querySelector('#askq')) return;          // صفحة «اسأل جوهر» بتدير زرار الرجوع بنفسها
-  try{ history.pushState({jw:'reader'},''); _rdPushed=true; }catch(e){ _rdPushed=false; return; }
-  _rdPop=()=>{ _rdPushed=false; window.removeEventListener('popstate',_rdPop); _rdPop=null; const x=document.getElementById('vx'); if(x) x.click(); };
-  window.addEventListener('popstate',_rdPop);
-}
-function rdCleanup(){
-  if(_rdPop){ window.removeEventListener('popstate',_rdPop); _rdPop=null; }
-  if(_rdPushed){ _rdPushed=false; try{ history.back() }catch(e){} }
+let _rdPushed=false;
+function rdHistory(closeV){
+  if(document.querySelector('#askq')) return;          // صفحة «اسأل جوهر» بتدير الرجوع بنفسها
+  _rdPushed=pushBack(()=>{ _rdPushed=false; closeV() });
 }
 async function readFile(f,s,startPage){
   const v=document.createElement('div'); v.id='viewer';
@@ -438,7 +444,6 @@ async function readFile(f,s,startPage){
   <div id="pages"><div id="pgin"><div class="vload">جارٍ التحميل…</div></div></div>
   <div class="vb"><span class="hint">اسحب بإصبعين للتكبير والتصغير</span><span class="sp"></span><button id="vn" aria-label="التالي">‹</button><span class="pgi"><input id="vi" type="number" min="1" inputmode="numeric" value="1"><span id="vt2">/ …</span></span><button id="vv" aria-label="السابق">›</button></div>`;
   document.body.appendChild(v);
-  rdHistory();
   curFile={f,s}; if(lsget('jw_dark',false)) v.classList.add('dark');
   if(lsget('jw_sepia',false)&&!v.classList.contains('dark')) v.classList.add('sepia');
   $('#vs').onclick=()=>{v.classList.toggle('sepia'); const on=v.classList.contains('sepia'); if(on){v.classList.remove('dark');lsset('jw_dark',false)} lsset('jw_sepia',on); toast(on?'وضع القراءة: لون ورقي مريح للعين':'تم إيقاف وضع القراءة')};
@@ -449,7 +454,9 @@ async function readFile(f,s,startPage){
   $('#vf').onclick=()=>v.classList.contains('immersive')?fsOff():fsOn(); xb.onclick=fsOff;
   const fsch=()=>{ if(!document.fullscreenElement&&!document.webkitFullscreenElement&&v.classList.contains('immersive')&&v.dataset.nat==='1'){ v.classList.remove('immersive') } if(document.fullscreenElement||document.webkitFullscreenElement) v.dataset.nat='1'; };
   document.addEventListener('fullscreenchange',fsch); document.addEventListener('webkitfullscreenchange',fsch);
-  $('#vx').onclick=()=>{rdCleanup();saveNow();fsOff();document.removeEventListener('fullscreenchange',fsch);document.removeEventListener('webkitfullscreenchange',fsch);io&&io.disconnect();curDoc&&curDoc.destroy();curDoc=null;v.remove()};
+  const closeV=()=>{saveNow();fsOff();document.removeEventListener('fullscreenchange',fsch);document.removeEventListener('webkitfullscreenchange',fsch);io&&io.disconnect();curDoc&&curDoc.destroy();curDoc=null;v.remove()};
+  $('#vx').onclick=()=>{ if(_rdPushed){ _rdPushed=false; backOnce(); return } closeV() };
+  rdHistory(closeV);
   try{
     let buf=null;
     try{ const rec=await dlGet(f.id); if(rec&&rec.blob){ buf=await rec.blob.arrayBuffer(); logEvent(f.id,'read') } }catch(e){}
@@ -533,12 +540,12 @@ function pinch(box){
 
 /* ---------- messages / complaints ---------- */
 async function messagesView(){
-  app.innerHTML=head('رسائلي','<button id="bk">رجوع</button>')+`<div class="wrap">
+  app.innerHTML=head('رسائلي')+`<div class="wrap">
    <div class="notice small">اكتب شكوى أو مشكلة أو اقتراح. تصل إلى الإدارة فقط، ويظهر ردها هنا، ولا يراها أي مستخدم آخر.</div>
    <div class="card"><label>رسالتك</label><textarea id="mb" maxlength="2000" rows="4" placeholder="اكتب رسالتك هنا…"></textarea>
    <div class="err" id="merr"></div><button class="btn p" id="ms" style="width:100%">إرسال</button></div>
    <h2>رسائلي</h2><div id="ml"><div class="vload" style="color:#666">جارٍ التحميل…</div></div></div>`;
-  $('#bk').onclick=homeView;
+  pushBack(()=>homeView());
   const draw=async()=>{
     const {data,error}=await sb.from('messages').select('*').order('created_at',{ascending:false});
     const ml=$('#ml'); if(!ml)return;
@@ -590,8 +597,8 @@ async function adminMessages(){
 }
 /* ---------- admin ---------- */
 async function adminView(){
-  app.innerHTML=head('الإدارة','<button id="bk">رجوع</button>')+'<div class="wrap"><div class="vload" style="color:#666">جارٍ التحميل…</div></div>';
-  $('#bk').onclick=async()=>{await loadFiles();homeView()};
+  app.innerHTML=head('الإدارة')+'<div class="wrap"><div class="vload" style="color:#666">جارٍ التحميل…</div></div>';
+  pushBack(async()=>{await loadFiles();homeView()});
   const {data:st,error}=await sb.rpc('admin_stats');
   if(error){toast('غير مسموح');return}
   const per=st.per_file||[];
