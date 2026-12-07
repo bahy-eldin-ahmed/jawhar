@@ -128,7 +128,7 @@ function homeView(){
    <div class="credit">فكرة وإشراف: بهي الدين | Bahy El Din</div></div>`;
   app.querySelectorAll('.subj[data-k]').forEach(b=>b.onclick=()=>subjectView(b.dataset.k));
   $('#out').onclick=async()=>{try{await sb.auth.signOut()}catch(e){} localStorage.removeItem('jw_me');me=null;authView()};
-  $('#askb').onclick=askHome;
+  $('#askb').onclick=()=>askHome();
   $('#dlb').onclick=downloadsView;
   $('#msgb').onclick=messagesView; $('#resb').onclick=myResultsView;
   pubRatings(); bellBadge(); $('#bell').onclick=bellView;
@@ -421,12 +421,24 @@ function askHome(subject){
   askView({app,head,esc,SUBJECTS,files,readFile,toast,onBack:subject?()=>subjectView(subject):homeView,subject:subject||'',
     indexUrl:k=>signed('ask-index/ask-'+k+'.json')});
 }
+let _rdPop=null, _rdPushed=false;
+function rdHistory(){
+  if(document.querySelector('#askq')) return;          // صفحة «اسأل جوهر» بتدير زرار الرجوع بنفسها
+  try{ history.pushState({jw:'reader'},''); _rdPushed=true; }catch(e){ _rdPushed=false; return; }
+  _rdPop=()=>{ _rdPushed=false; window.removeEventListener('popstate',_rdPop); _rdPop=null; const x=document.getElementById('vx'); if(x) x.click(); };
+  window.addEventListener('popstate',_rdPop);
+}
+function rdCleanup(){
+  if(_rdPop){ window.removeEventListener('popstate',_rdPop); _rdPop=null; }
+  if(_rdPushed){ _rdPushed=false; try{ history.back() }catch(e){} }
+}
 async function readFile(f,s,startPage){
   const v=document.createElement('div'); v.id='viewer';
   v.innerHTML=`<div class="vt"><button id="vx" aria-label="إغلاق">✕</button><button id="vd" aria-label="الوضع الليلي" title="الوضع الليلي">🌙</button><button id="vs" aria-label="وضع القراءة" title="وضع القراءة">📖</button><button id="vf" aria-label="ملء الشاشة" title="ملء الشاشة"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button><div class="tt">${esc(f.title)}<small>${esc(s.t)}</small></div></div>
   <div id="pages"><div id="pgin"><div class="vload">جارٍ التحميل…</div></div></div>
   <div class="vb"><span class="hint">اسحب بإصبعين للتكبير والتصغير</span><span class="sp"></span><button id="vn" aria-label="التالي">‹</button><span class="pgi"><input id="vi" type="number" min="1" inputmode="numeric" value="1"><span id="vt2">/ …</span></span><button id="vv" aria-label="السابق">›</button></div>`;
   document.body.appendChild(v);
+  rdHistory();
   curFile={f,s}; if(lsget('jw_dark',false)) v.classList.add('dark');
   if(lsget('jw_sepia',false)&&!v.classList.contains('dark')) v.classList.add('sepia');
   $('#vs').onclick=()=>{v.classList.toggle('sepia'); const on=v.classList.contains('sepia'); if(on){v.classList.remove('dark');lsset('jw_dark',false)} lsset('jw_sepia',on); toast(on?'وضع القراءة: لون ورقي مريح للعين':'تم إيقاف وضع القراءة')};
@@ -437,7 +449,7 @@ async function readFile(f,s,startPage){
   $('#vf').onclick=()=>v.classList.contains('immersive')?fsOff():fsOn(); xb.onclick=fsOff;
   const fsch=()=>{ if(!document.fullscreenElement&&!document.webkitFullscreenElement&&v.classList.contains('immersive')&&v.dataset.nat==='1'){ v.classList.remove('immersive') } if(document.fullscreenElement||document.webkitFullscreenElement) v.dataset.nat='1'; };
   document.addEventListener('fullscreenchange',fsch); document.addEventListener('webkitfullscreenchange',fsch);
-  $('#vx').onclick=()=>{saveNow();fsOff();document.removeEventListener('fullscreenchange',fsch);document.removeEventListener('webkitfullscreenchange',fsch);io&&io.disconnect();curDoc&&curDoc.destroy();curDoc=null;v.remove()};
+  $('#vx').onclick=()=>{rdCleanup();saveNow();fsOff();document.removeEventListener('fullscreenchange',fsch);document.removeEventListener('webkitfullscreenchange',fsch);io&&io.disconnect();curDoc&&curDoc.destroy();curDoc=null;v.remove()};
   try{
     let buf=null;
     try{ const rec=await dlGet(f.id); if(rec&&rec.blob){ buf=await rec.blob.arrayBuffer(); logEvent(f.id,'read') } }catch(e){}
@@ -454,7 +466,7 @@ async function readFile(f,s,startPage){
     lsset(lastKey(),{fid:f.id,title:f.title,sname:s.t,subject:f.subject});
     if(startPage&&startPage>=1&&startPage<=curDoc.numPages){ gotoPage(startPage); toast('فتحنا صفحة '+AR(startPage)+' من '+AR(curDoc.numPages)) }
     else { const sp=lsget(posKey(f.id),1); if(sp>1&&sp<=curDoc.numPages){ gotoPage(sp); toast('رجعت لآخر صفحة قرأتها: '+sp) } }
-  }catch(e){ $('#pgin').innerHTML='<div class="vload">تعذر فتح الملف</div>' }
+  }catch(e){ const pg=document.getElementById('pgin'); if(pg) pg.innerHTML='<div class="vload">تعذر فتح الملف</div>' }
 }
 function saveSoon(){ clearTimeout(saveT); saveT=setTimeout(saveNow,600) }
 function saveNow(){ clearTimeout(saveT); if(curFile&&curDoc) lsset(posKey(curFile.f.id),curPage) }
