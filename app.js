@@ -797,7 +797,7 @@ async function boot(){
   else if(netErr||!navigator.onLine){ try{p=JSON.parse(localStorage.getItem('jw_me')||'null')}catch(e){} if(p&&p.id!==session.user.id)p=null }
   if(!p){ try{await sb.auth.signOut()}catch(e){} authView(); return }
   me=p;
-  if(navigator.onLine && !sessionStorage.getItem('touched')){ sessionStorage.setItem('touched','1'); try{sb.rpc('touch')}catch(e){} }
+  if(navigator.onLine && !sessionStorage.getItem('touched')){ sessionStorage.setItem('touched','1'); try{ sb.rpc('touch').then(()=>{},()=>{}) }catch(e){} }
   await loadFiles(); homeView();
 }
 if('serviceWorker' in navigator){
