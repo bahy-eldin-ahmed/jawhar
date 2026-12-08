@@ -205,10 +205,10 @@ function subjectView(k){
      <button class="vtab" data-vt="exams" role="tab" aria-selected="false">${UICO.exam}اختبر نفسك<span class="vc" id="vxc">…</span></button>
    </div>
    <div class="vpane" id="vp-files">
-   <div class="upcard"><span class="uci">${UICO.up}</span><div class="n"><b>ارفع ملف للمادة</b><small>PDF فقط، أقصى ٢٠ ميجا، و٣ ملفات في اليوم. الملف مايظهرش للطلبة غير بعد مراجعة الإدارة.</small></div><button class="btn p" id="upbtn">اختر ملف PDF</button><input type="file" id="upin" accept="application/pdf,.pdf" hidden><div class="err" id="uperr"></div></div>
    <div class="sechead"><h2>الملفات</h2><span class="secn">${nFiles(list.length)}</span></div>
    ${list.map(f=>`<div class="file"><div class="n">${esc(f.title)}${f.uploaded_by?`<small>مرفوع بواسطة @${esc(f.uploaded_by)}</small>`:''}</div>
      <button class="btn p" data-r="${f.id}">قراءة</button><button class="btn s" data-d="${f.id}">تنزيل</button><div class="dv"><button class="btn" data-sv="${f.id}">حفظ على الجهاز</button><button class="btn" data-ob="${f.id}">فتح في المتصفح</button></div></div>`).join('')||'<div class="notice">لا توجد ملفات في هذه المادة بعد، ستُضاف قريبًا إن شاء الله.</div>'}
+   <div class="upcard"><span class="uci">${UICO.up}</span><div class="n"><b>ارفع ملف للمادة</b><small>PDF فقط، أقصى ٢٠ ميجا، و٣ ملفات في اليوم. الملف مايظهرش للطلبة غير بعد مراجعة الإدارة.</small></div><button class="btn p" id="upbtn">اختر ملف PDF</button><input type="file" id="upin" accept="application/pdf,.pdf" hidden><div class="err" id="uperr"></div></div>
    </div>
    <div class="vpane" id="vp-exams" hidden>
    <div class="sechead" id="testhead"><h2>اختبر نفسك</h2><span class="secn">${esc(s.t)}</span></div>
