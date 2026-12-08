@@ -26,6 +26,7 @@ const UICO={
   chart:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10"/><path d="M10 20V4"/><path d="M16 20v-7"/><path d="M22 20H2"/></svg>',
   mail:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v14H4z"/><path d="M4 6l8 6 8-6"/></svg>',
   exam:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8.5 15l2.2 2.2L15 12.5"/></svg>',
+  up:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20V8"/><path d="M7 12l5-5 5 5"/><path d="M4 4h16"/></svg>',
   book:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5.5A2.5 2.5 0 0 1 5.5 3H11v18H5.5A2.5 2.5 0 0 1 3 18.5z"/><path d="M21 5.5A2.5 2.5 0 0 0 18.5 3H13v18h5.5A2.5 2.5 0 0 0 21 18.5z"/></svg>'
 };
 const PASS_DONE=90; /* نسبة اعتماد «خلصت المادة» في امتحان الإتمام */
@@ -163,6 +164,7 @@ function homeView(){
    ${SUBJECTS.map(subjCard).join('')}
    <div class="sechead"><h2>حسابك</h2></div>
    <button class="subj util" id="dlb"><span class="si">${UICO.dl}</span><span class="tx"><span class="t">التنزيلات<small>الملفات المحفوظة على جهازك</small></span></span><span class="c" id="dlc">…</span></button>
+   <button class="subj util" id="upb2"><span class="si">${UICO.up}</span><span class="tx"><span class="t">ملفاتي المرفوعة<small>الملفات اللي رفعتها وحالتها</small></span></span><span class="c" id="upc"></span></button>
    <button class="subj util" id="resb"><span class="si">${UICO.chart}</span><span class="tx"><span class="t">نتائجي في الامتحانات<small>كل محاولاتك ودرجاتها</small></span></button>
    <button class="subj util" id="msgb"><span class="si">${UICO.mail}</span><span class="tx"><span class="t">رسائلي وشكاواي<small>أرسل شكوى أو مشكلة أو اقتراح وشاهد رد الإدارة</small></span></span><span class="c" id="msgc"></span></button>
    <div class="card rate" id="rate"><div class="rt">قيّم جوهر</div><div class="stars" id="stars"><button data-s="1" aria-label="1 نجوم">★</button><button data-s="2" aria-label="2 نجوم">★</button><button data-s="3" aria-label="3 نجوم">★</button><button data-s="4" aria-label="4 نجوم">★</button><button data-s="5" aria-label="5 نجوم">★</button></div><textarea id="rc" rows="2" maxlength="1000" placeholder="رأيك أو تعليقك (اختياري)"></textarea><button class="btn p" id="rsave" style="width:100%;margin-top:8px">حفظ التقييم</button><div class="mh" id="rmsg"></div></div>
@@ -173,7 +175,8 @@ function homeView(){
   $('#out').onclick=async()=>{try{await sb.auth.signOut()}catch(e){} localStorage.removeItem('jw_me');me=null;authView()};
   $('#askb').onclick=()=>askHome();
   $('#dlb').onclick=downloadsView;
-  $('#msgb').onclick=messagesView; $('#resb').onclick=myResultsView;
+  $('#msgb').onclick=messagesView; $('#resb').onclick=myResultsView; $('#upb2').onclick=myUploadsView;
+  sb.from('uploads').select('id',{count:'exact',head:true}).eq('user_id',me.id).then(r=>{const e=$('#upc'); if(e) e.textContent=(r.count!=null&&r.count>0)?AR(r.count)+' ملف':'لا شيء بعد'}).catch(()=>{});
   pubRatings(); bellBadge(); $('#bell').onclick=bellView;
   (()=>{ let cur=0; const paint=()=>app.querySelectorAll('#stars button').forEach(b=>b.classList.toggle('on',+b.dataset.s<=cur));
     app.querySelectorAll('#stars button').forEach(b=>b.onclick=()=>{cur=+b.dataset.s;paint()});
@@ -202,8 +205,9 @@ function subjectView(k){
      <button class="vtab" data-vt="exams" role="tab" aria-selected="false">${UICO.exam}اختبر نفسك<span class="vc" id="vxc">…</span></button>
    </div>
    <div class="vpane" id="vp-files">
+   <div class="upcard"><span class="uci">${UICO.up}</span><div class="n"><b>ارفع ملف للمادة</b><small>PDF فقط، أقصى ٢٠ ميجا، و٣ ملفات في اليوم. الملف مايظهرش للطلبة غير بعد مراجعة الإدارة.</small></div><button class="btn p" id="upbtn">اختر ملف PDF</button><input type="file" id="upin" accept="application/pdf,.pdf" hidden><div class="err" id="uperr"></div></div>
    <div class="sechead"><h2>الملفات</h2><span class="secn">${nFiles(list.length)}</span></div>
-   ${list.map(f=>`<div class="file"><div class="n">${esc(f.title)}</div>
+   ${list.map(f=>`<div class="file"><div class="n">${esc(f.title)}${f.uploaded_by?`<small>مرفوع بواسطة @${esc(f.uploaded_by)}</small>`:''}</div>
      <button class="btn p" data-r="${f.id}">قراءة</button><button class="btn s" data-d="${f.id}">تنزيل</button><div class="dv"><button class="btn" data-sv="${f.id}">حفظ على الجهاز</button><button class="btn" data-ob="${f.id}">فتح في المتصفح</button></div></div>`).join('')||'<div class="notice">لا توجد ملفات في هذه المادة بعد، ستُضاف قريبًا إن شاء الله.</div>'}
    </div>
    <div class="vpane" id="vp-exams" hidden>
@@ -214,6 +218,24 @@ function subjectView(k){
    </div>`;
   pushBack(()=>homeView());
   $('#asksub').onclick=()=>askHome(k);
+  (()=>{ const upb=$('#upbtn'), upi=$('#upin'), upe=$('#uperr'); if(!upb||!upi) return;
+    upb.onclick=()=>upi.click();
+    upi.onchange=async()=>{ upe.textContent=''; const f=upi.files&&upi.files[0]; if(!f) return;
+      if(!/\.pdf$/i.test(f.name)){ upe.textContent='الملف لازم يكون PDF'; upi.value=''; return }
+      if(f.size>20971520){ upe.textContent='أقصى حجم ٢٠ ميجا'; upi.value=''; return }
+      upb.disabled=true; upb.textContent='جارٍ الرفع…';
+      const path=`${me.id}/${Date.now().toString(36)}${Math.random().toString(36).slice(2,6)}.pdf`;
+      const up=await sb.storage.from('uploads').upload(path,f,{contentType:'application/pdf'});
+      if(up.error){ upe.textContent='فشل الرفع: '+up.error.message; upb.disabled=false; upb.textContent='اختر ملف PDF'; upi.value=''; return }
+      const ins=await sb.from('uploads').insert({subject:k,title:f.name.replace(/\.pdf$/i,''),file_name:f.name,storage_path:path,size_bytes:f.size});
+      if(ins.error){ try{ await sb.storage.from('uploads').remove([path]) }catch(e){}
+        const m=String(ins.error.message||'');
+        upe.textContent=m.includes('DAILY_LIMIT')?'وصلت الحد: ٣ ملفات في اليوم':m.includes('TOO_BIG')?'الملف أكبر من ٢٠ ميجا':m.includes('NOT_PDF')?'الملف لازم يكون PDF':'تعذر الحفظ، حاول تاني';
+        upb.disabled=false; upb.textContent='اختر ملف PDF'; upi.value=''; return }
+      upb.disabled=false; upb.textContent='اختر ملف PDF'; upi.value='';
+      toast('تم رفع الملف، هيظهر بعد مراجعة الإدارة');
+    };
+  })();
   const vtabs=app.querySelectorAll('[data-vt]');
   const showTab=n=>{ vtabs.forEach(b=>{const on=b.dataset.vt===n; b.classList.toggle('on',on); b.setAttribute('aria-selected',on?'true':'false')});
     const pf=$('#vp-files'), pe=$('#vp-exams'); if(pf)pf.hidden=n!=='files'; if(pe)pe.hidden=n!=='exams';
@@ -228,6 +250,55 @@ function subjectView(k){
   app.querySelectorAll('[data-ob]').forEach(b=>b.onclick=()=>openBrowser(list.find(f=>f.id===b.dataset.ob),b));
   app.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>downloadFile(list.find(f=>f.id===b.dataset.d),s,b));
   dlIds().then(ids=>app.querySelectorAll('[data-d]').forEach(b=>{ if(ids.has(b.dataset.d)){b.textContent='✓ محمّل';b.disabled=true} }));
+}
+
+/* ---------- student uploads (waiting list until an admin approves) ---------- */
+async function myUploadsView(){
+  app.innerHTML=head('ملفاتي المرفوعة')+'<div class="wrap"><div class="vload" style="color:var(--mut)">جارٍ التحميل…</div></div>';
+  pushBack(()=>homeView());
+  let rows=[];
+  try{ const r=await sb.from('uploads').select('*').eq('user_id',me.id).order('created_at',{ascending:false}); rows=r.data||[] }catch(e){}
+  const subjName=k=>(SUBJECTS.find(s=>s.k===k)||{}).t||k;
+  const st=x=>x.status==='approved'?'<span class="st ok">منشور</span>':x.status==='rejected'?'<span class="st no">مرفوض</span>':'<span class="st wait">قيد المراجعة</span>';
+  const dt=x=>{ try{ return new Date(x).toLocaleDateString('ar-EG',{day:'numeric',month:'short'}) }catch(e){ return '' } };
+  $('.wrap').innerHTML=`<div class="notice small">أقصى ٣ ملفات في اليوم، PDF وبحد ٢٠ ميجا. الملف مايظهرش لباقي الطلبة غير بعد موافقة الإدارة، وهنا بتشوف حالته وسبب الرفض لو حصل.</div>
+   ${rows.length?rows.map(x=>`<div class="file up"><div class="n"><b>${esc(x.title||x.file_name)}</b><small>${esc(subjName(x.subject))} · ${fmtSize(x.size_bytes)} · ${dt(x.created_at)}</small>${x.status==='rejected'&&x.reject_reason?`<small class="rj">سبب الرفض: ${esc(x.reject_reason)}</small>`:''}</div>${st(x)}</div>`).join(''):'<div class="notice">لسه مارفعتش أي ملف. افتح أي مادة وهتلاقي زرار «ارفع ملف للمادة».</div>'}`;
+}
+async function adminUploads(){
+  const w=$('#adup'); if(!w) return; w.innerHTML='<div class="ad-load">…</div>';
+  let rows=[];
+  try{ const r=await sb.from('uploads').select('*').order('created_at',{ascending:false}); rows=r.data||[] }catch(e){}
+  const ids=[...new Set(rows.map(x=>x.user_id))];
+  let pf={}; if(ids.length){ try{ const p=await sb.from('profiles').select('id,name,username').in('id',ids); (p.data||[]).forEach(u=>pf[u.id]=u) }catch(e){} }
+  const subjName=k=>(SUBJECTS.find(s=>s.k===k)||{}).t||k;
+  const dt=x=>{ try{ return new Date(x).toLocaleString('ar-EG',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}) }catch(e){ return '' } };
+  const pend=rows.filter(x=>x.status==='pending'), other=rows.filter(x=>x.status!=='pending');
+  const row=x=>{ const u=pf[x.user_id]||{}; return `<div class="ad-up">
+    <div class="au-n"><b>${esc(x.title||x.file_name)}</b><small>${esc(u.name||'')}${u.username?' · @'+esc(u.username):''} · ${esc(subjName(x.subject))} · ${fmtSize(x.size_bytes)} · ${dt(x.created_at)}</small>${x.status==='rejected'&&x.reject_reason?`<small class="rj">سبب الرفض: ${esc(x.reject_reason)}</small>`:''}</div>
+    <div class="au-b"><button class="btn s" data-open="${x.id}">فتح</button>${x.status==='pending'?`<button class="btn p" data-ok="${x.id}">موافقة</button><button class="btn" data-no="${x.id}">رفض</button>`:`<span class="st ${x.status==='approved'?'ok':'no'}">${x.status==='approved'?'منشور':'مرفوض'}</span>`}</div></div>` };
+  w.innerHTML=(pend.length?pend.map(row).join(''):'<div class="notice small">مفيش ملفات مستنية مراجعة.</div>')+(other.length?'<div class="sechead"><h2>تمت مراجعتها</h2><span class="secn">'+AR(other.length)+'</span></div>'+other.slice(0,50).map(row).join(''):'');
+  w.querySelectorAll('[data-open]').forEach(b=>b.onclick=async()=>{ const x=rows.find(r=>r.id===b.dataset.open); if(!x) return;
+    const sg=await sb.storage.from('uploads').createSignedUrl(x.storage_path,600);
+    if(sg.error){ toast('تعذر فتح الملف'); return } window.open(sg.data.signedUrl,'_blank') });
+  w.querySelectorAll('[data-ok]').forEach(b=>b.onclick=async()=>{ const x=rows.find(r=>r.id===b.dataset.ok); if(!x) return;
+    if(!await askc('نشر الملف للطلبة في «'+subjName(x.subject)+'»؟')) return;
+    b.disabled=true; b.textContent='…';
+    const dl=await sb.storage.from('uploads').download(x.storage_path);
+    if(dl.error){ toast('تعذر تنزيل الملف'); b.disabled=false; b.textContent='موافقة'; return }
+    const path=`${x.subject}/${Date.now().toString(36)}${Math.random().toString(36).slice(2,6)}.pdf`;
+    const up=await sb.storage.from('files').upload(path,dl.data,{contentType:'application/pdf'});
+    if(up.error){ toast('تعذر النشر'); b.disabled=false; b.textContent='موافقة'; return }
+    const mx=Math.max(0,...files.filter(f=>f.subject===x.subject).map(f=>f.sort));
+    const u=pf[x.user_id]||{};
+    const ins=await sb.from('files').insert({subject:x.subject,title:x.title||x.file_name,path,sort:mx+1,uploaded_by:u.username||null});
+    if(ins.error){ try{ await sb.storage.from('files').remove([path]) }catch(e){} toast('تعذر الحفظ'); b.disabled=false; b.textContent='موافقة'; return }
+    await sb.from('uploads').update({status:'approved',reviewed_by:me.id,reviewed_at:new Date().toISOString()}).eq('id',x.id);
+    toast('تم النشر، ظهر الملف في المادة'); await loadFiles(); adminUploads(); });
+  w.querySelectorAll('[data-no]').forEach(b=>b.onclick=async()=>{ const x=rows.find(r=>r.id===b.dataset.no); if(!x) return;
+    const why=(window.prompt('اكتب سبب الرفض (هيظهر للطالب):')||'').trim();
+    if(!why){ toast('الرفض محتاج سبب مكتوب'); return }
+    await sb.from('uploads').update({status:'rejected',reject_reason:why,reviewed_by:me.id,reviewed_at:new Date().toISOString()}).eq('id',x.id);
+    toast('تم الرفض'); adminUploads(); });
 }
 
 /* ---------- exams (multiple choice, graded on the server) ---------- */
@@ -705,6 +776,7 @@ const AD_TABS=[
   {k:'msg',t:'الرسائل والشكاوى',i:'✉️'},
   {k:'exam',t:'نتائج الامتحانات',i:'📝'},
   {k:'files',t:'الملفات',i:'📄'},
+  {k:'up',t:'الملفات المرفوعة',i:'📥'},
   {k:'note',t:'إشعار للطلاب',i:'📢'},
   {k:'admins',t:'المشرفون',i:'🛡️'},
   {k:'people',t:'الطلاب',i:'🎓'}
@@ -858,6 +930,11 @@ async function adminView(){
     </tbody></table></div>
    </section>
 
+   <section class="ad-sec" data-p="up" hidden>
+    ${adH('الملفات المرفوعة','كل ملف رفعه طالب بيستنى مراجعتك. مفيش ملف بيظهر للطلبة غير لما توافق عليه.','<button class="btn s" id="upreload">تحديث</button>')}
+    <div id="adup"><div class="ad-load">…</div></div>
+   </section>
+
    <section class="ad-sec" data-p="note" hidden>
     ${adH('إشعار للطلاب','يظهر في جرس الإشعارات داخل التطبيق لكل الطلبة.')}
     <div class="card ad-form">
@@ -886,7 +963,7 @@ async function adminView(){
     </tbody></table></div>
    </section>`;
 
-  const loaders={over:adMini,rate:adminRatings,msg:adminMessages,exam:adminExams,files:()=>{},note:()=>{},admins:adAdmins,people:()=>{}};
+  const loaders={over:adMini,rate:adminRatings,msg:adminMessages,exam:adminExams,files:()=>{},up:adminUploads,note:()=>{},admins:adAdmins,people:()=>{}};
   const show=k=>{
     adTab=k;
     app.querySelectorAll('.ad-tab').forEach(b=>b.classList.toggle('on',b.dataset.tab===k));
@@ -898,7 +975,7 @@ async function adminView(){
   show(adTab);
   adMini();
 
-  $('#rreload').onclick=adminRatings; $('#mreload').onclick=adminMessages;
+  $('#rreload').onclick=adminRatings; $('#mreload').onclick=adminMessages; $('#upreload').onclick=adminUploads;
 
   const setAdm=async make=>{ const u=$('#au').value.trim().toLowerCase().replace(/^@/,''), e=$('#ae'); e.textContent=''; if(!u){e.textContent='اكتب اسم المستخدم';return}
     if(!await askc(make?'تعيين @'+u+' مشرفًا؟ سيصبح قادرًا على رؤية كل لوحة الإدارة.':'إزالة الإشراف عن @'+u+'؟'))return;
