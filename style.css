@@ -277,11 +277,11 @@ textarea:focus{outline:0;border-color:var(--blue);box-shadow:0 0 0 3px rgba(18,1
 
 /* لوحة الإدارة: شاشة الموبايل */
 @media(max-width:600px){
- .ad-rate{grid-template-columns:1fr auto;gap:12px}
- .ad-avg{display:flex;align-items:baseline;gap:8px;min-width:0;text-align:right}
- .ad-avg b{display:inline;font-size:32px}
- .ad-avg small{display:none}
- .ad-bars{grid-column:1/-1}
- .ad-rc{border-right:0;padding-right:0;display:flex;flex-direction:column;align-items:flex-end;min-width:0}
- .ad-rc b{font-size:22px}
+ .ad-rate{grid-template-columns:1fr;gap:10px}
+ .ad-avg{display:flex;align-items:baseline;gap:8px;text-align:right}
+ .ad-avg b{display:inline;font-size:34px}
+ .ad-avg small{font-size:12px}
+ .ad-bars{grid-column:auto;width:100%}
+ .ad-rc{border-right:0;padding-right:0;display:flex;align-items:baseline;justify-content:flex-start;gap:6px;text-align:right}
+ .ad-rc b{font-size:20px}
 }
