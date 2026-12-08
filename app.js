@@ -290,19 +290,6 @@ async function myResultsView(){
   const assess=SUBJECTS.filter(s=>by[s.k]).map(s=>{const o=by[s.k],g=grade(o.best);return `<div class="file"><div class="n">${esc(s.t)}<small style="display:block;font-weight:400;color:#667">${AR(o.n)} ${o.n===1?'محاولة':'محاولات'} · متوسط ${AR(Math.round(o.t/o.n))} / ١٠٠ · التقييم على أساس أفضل درجة</small><small style="display:block;font-weight:400;color:#667">${g[2]}</small></div><b style="color:${g[1]}">${g[0]}<small style="display:block;font-weight:400">${AR(o.best)} / ١٠٠</small></b></div>`}).join('');
   $('.wrap').innerHTML=(assess?'<h2>تقييم مستواك في المواد</h2>'+assess+'<h2>كل المحاولات</h2>':'')+(d.length?d.map(r=>`<div class="file"><div class="n">${esc(exName(r.subject))}<small style="display:block;font-weight:400;color:#667">${fmt(r.created_at)}</small></div><b>${AR(r.score)} / ١٠٠</b><span style="color:#667">${AR(r.correct)}/${AR(r.total)} · تلميحات: ${AR(r.hints_used||0)}</span></div>`).join(''):'<div class="notice">لم تُجرِ أي امتحان بعد. ستجد الامتحان داخل كل مادة.</div>');
 }
-async function adminExams(){
-  const box=$('#xlist'); if(!box) return;
-  const {data,error}=await sb.from('exam_results').select('subject,score,correct,total,hints_used,created_at,profiles(name,username)').order('created_at',{ascending:false}).limit(200);
-  if(error){box.innerHTML='<div class="notice small">تعذر التحميل</div>';return}
-  let sum='';
-  try{ const a=await sb.from('exam_results').select('user_id,subject,score').limit(10000); const ex=await sb.from('exams').select('subject'); const by={};
-    (ex.data||[]).forEach(e=>by[e.subject]={u:new Set(),n:0,t:0});
-    (a.data||[]).forEach(r=>{const o=by[r.subject]||(by[r.subject]={u:new Set(),n:0,t:0});o.u.add(r.user_id);o.n++;o.t+=r.score});
-    const ks=Object.keys(by).filter(k=>!/p\d+$/.test(k));
-    sum=ks.map(k=>`<div class="card xsum"><b>${esc(exName(k))}</b><div class="stats"><div class="stat"><b>${by[k].u.size}</b><span>طالب أدّى الامتحان</span></div><div class="stat"><b>${by[k].n}</b><span>عدد المحاولات</span></div><div class="stat"><b>${by[k].n?Math.round(by[k].t/by[k].n):'—'}</b><span>متوسط الدرجة</span></div></div></div>`).join('');
-  }catch(e){}
-  box.innerHTML=sum+((data||[]).length?`<div class="tw"><table><tr><th>الاسم</th><th>المستخدم</th><th>المادة</th><th>الدرجة</th><th>تلميحات</th><th>التاريخ</th></tr>${data.map(r=>`<tr><td>${esc(r.profiles?r.profiles.name:'؟')}</td><td dir="ltr">${esc(r.profiles?r.profiles.username:'')}</td><td>${esc(exName(r.subject))}</td><td>${r.score} / 100 (${r.correct}/${r.total})</td><td>${r.hints_used||0}</td><td>${fmt(r.created_at)}</td></tr>`).join('')}</table></div>`:'<div class="notice small">لا توجد نتائج بعد</div>');
-}
 async function pubRatings(){
   const box=$('#pubr'); if(!box) return;
   let d=null; try{ const r=await sb.rpc('rating_summary'); d=r.data }catch(e){}
@@ -566,27 +553,61 @@ async function messagesView(){
   };
   draw();
 }
+/* ================= لوحة الإدارة ================= */
+const AD_TABS=[
+  {k:'over',t:'نظرة عامة',i:'📊'},
+  {k:'rate',t:'التقييمات',i:'⭐'},
+  {k:'msg',t:'الرسائل والشكاوى',i:'✉️'},
+  {k:'exam',t:'نتائج الامتحانات',i:'📝'},
+  {k:'files',t:'الملفات',i:'📄'},
+  {k:'note',t:'إشعار للطلاب',i:'📢'},
+  {k:'admins',t:'المشرفون',i:'🛡️'},
+  {k:'people',t:'الطلاب',i:'🎓'}
+];
+let adTab='over';
+const adClamp=n=>Math.max(0,Math.min(5,Math.round(n)));
+const adStars=n=>'★'.repeat(adClamp(n))+'☆'.repeat(5-adClamp(n));
+function adH(t,sub,extra){ return `<div class="ad-h"><div><h2>${t}</h2>${sub?`<p class="ad-sub">${sub}</p>`:''}</div>${extra||''}</div>` }
+function adBadge(k,n){ const e=document.getElementById('adn-'+k); if(!e) return; e.textContent=n>99?'+٩٩':AR(n); e.style.display=n?'inline-flex':'none' }
+
+/* --- التقييمات --- */
 async function adminRatings(){
-  const box=$('#rlist'); if(!box)return;
-  const {data,error}=await sb.from('ratings').select('*, profiles(name,username)').order('updated_at',{ascending:false});
-  if(error){box.innerHTML='<div class="notice small">تعذر تحميل التقييمات</div>';return}
-  const n=(data||[]).length, avg=n?(data.reduce((s,r)=>s+r.stars,0)/n):0;
-  $('#rcount').textContent=n?`(المتوسط ${avg.toFixed(1)} من 5، العدد ${n})`:'';
-  const st=k=>'★'.repeat(k)+'☆'.repeat(5-k);
-  box.innerHTML=n?`<div class="tw"><table><tr><th>الاسم</th><th>التقييم</th><th>التعليق</th><th>التاريخ</th></tr>${data.map(r=>`<tr><td>${esc(r.profiles?r.profiles.name:'؟')}</td><td style="color:#c8a04a;white-space:nowrap">${st(r.stars)}</td><td>${esc(r.comment||'')}</td><td>${fmt(r.updated_at)}</td></tr>`).join('')}</table></div>`:'<div class="notice small">لا توجد تقييمات بعد</div>';
+  const box=$('#rlist'); if(!box) return;
+  box.innerHTML='<div class="ad-load">جارٍ تحميل التقييمات…</div>';
+  let rows=[],err=null;
+  try{ const r=await sb.from('ratings').select('user_id,stars,comment,updated_at').order('updated_at',{ascending:false}); rows=r.data||[]; err=r.error }catch(e){ err=e }
+  if(err){ box.innerHTML='<div class="notice small">تعذر تحميل التقييمات. تحقق من الاتصال ثم اضغط «تحديث».</div>'; return }
+  if(!rows.length){ box.innerHTML='<div class="notice small">لا توجد تقييمات بعد.</div>'; adBadge('rate',0); return }
+  const ids=[...new Set(rows.map(r=>r.user_id).filter(Boolean))], pm={};
+  if(ids.length){ try{ const p=await sb.from('profiles').select('id,name,username').in('id',ids); (p.data||[]).forEach(x=>{ pm[x.id]=x }) }catch(e){} }
+  const n=rows.length, avg=rows.reduce((s,r)=>s+(+r.stars||0),0)/n, dist={1:0,2:0,3:0,4:0,5:0};
+  rows.forEach(r=>{ dist[Math.max(1,Math.min(5,Math.round(+r.stars||0)))]++ });
+  adBadge('rate',n);
+  box.innerHTML=`
+   <div class="card ad-rate">
+    <div class="ad-avg"><b>${AR(avg.toFixed(1))}</b><span class="ad-st">${adStars(avg)}</span><small>المتوسط من ٥</small></div>
+    <div class="ad-bars">${[5,4,3,2,1].map(i=>{const c=dist[i]||0,pc=Math.round(c*100/n);return `<div class="ad-bar"><span class="ad-bi">${AR(i)} ★</span><span class="ad-bt"><i style="width:${pc}%"></i></span><span class="ad-bc">${AR(c)}</span></div>`}).join('')}</div>
+    <div class="ad-rc"><b>${AR(n)}</b><span>عدد التقييمات</span></div>
+   </div>
+   <div class="ad-list">${rows.map(r=>{
+     const p=pm[r.user_id]||{}, nm=p.name||'مستخدم', un=p.username?'@'+p.username:'', s=Math.max(1,Math.min(5,Math.round(+r.stars||0)));
+     return `<div class="ad-review"><div class="ad-rv-h"><b>${esc(nm)}</b>${un?`<span class="ad-un" dir="ltr">${esc(un)}</span>`:''}<span class="ad-rv-s">${adStars(s)}</span><span class="ad-rv-d">${fmt(r.updated_at)}</span></div>${r.comment?`<div class="ad-rv-c">${esc(r.comment)}</div>`:'<div class="ad-rv-c ad-mut">بدون تعليق</div>'}</div>`}).join('')}</div>`;
 }
+
+/* --- الرسائل والشكاوى --- */
 async function adminMessages(){
-  const box=$('#mlist'); if(!box)return;
+  const box=$('#mlist'); if(!box) return;
   const {data,error}=await sb.from('messages').select('*, profiles(name,username)').order('created_at',{ascending:false});
-  if(error){box.innerHTML='<div class="notice small">تعذر تحميل الرسائل</div>';return}
-  const unread=(data||[]).filter(m=>!m.is_read).length; $('#mcount').textContent=unread?`(${unread} غير مقروءة)`:'';
-  box.innerHTML=(data||[]).map(m=>`<div class="card msg ${m.is_read?'':'unread'}"><div class="mh"><b>${esc(m.profiles?m.profiles.name:'؟')}</b> <span dir="ltr">@${esc(m.profiles?m.profiles.username:'')}</span> · ${fmt(m.created_at)}</div>
+  if(error){box.innerHTML='<div class="notice small">تعذر تحميل الرسائل، تحقق من الاتصال</div>';return}
+  const list=data||[], unread=list.filter(m=>!m.is_read).length;
+  adBadge('msg',unread);
+  box.innerHTML=list.length?list.map(m=>`<div class="card msg ${m.is_read?'':'unread'}"><div class="mh"><b>${esc(m.profiles?m.profiles.name:'؟')}</b> <span dir="ltr">@${esc(m.profiles?m.profiles.username:'')}</span> · ${fmt(m.created_at)}${m.is_read?'':' · <b style="color:#a05a00">جديدة</b>'}</div>
     <div class="mt">${esc(m.body)}</div>
     ${m.reply?`<div class="mr"><b>ردّك</b> <span class="mh">${fmt(m.replied_at)}</span><div class="mt">${esc(m.reply)}</div></div>`:''}
     <textarea data-rt="${m.id}" rows="2" maxlength="2000" placeholder="${m.reply?'تعديل الرد…':'اكتب الرد…'}">${m.reply?esc(m.reply):''}</textarea>
     <div class="mact"><button class="btn p" data-rs="${m.id}">${m.reply?'تحديث الرد':'إرسال الرد'}</button>
     <button class="btn s" data-rd="${m.id}" data-v="${m.is_read?0:1}">${m.is_read?'تعليم كغير مقروء':'تعليم كمقروء'}</button>
-    <button class="btn d" data-rx="${m.id}">حذف</button></div></div>`).join('')||'<div class="notice small">لا توجد رسائل</div>';
+    <button class="btn d" data-rx="${m.id}">حذف</button></div></div>`).join(''):'<div class="notice small">لا توجد رسائل</div>';
   box.querySelectorAll('[data-rs]').forEach(b=>b.onclick=async()=>{
     const t=box.querySelector(`[data-rt="${b.dataset.rs}"]`).value.trim(); if(!t){toast('اكتب الرد أولًا');return}
     const r=await sb.from('messages').update({reply:t,replied_at:new Date().toISOString(),is_read:true}).eq('id',b.dataset.rs);
@@ -595,65 +616,151 @@ async function adminMessages(){
   box.querySelectorAll('[data-rd]').forEach(b=>b.onclick=async()=>{ await sb.from('messages').update({is_read:b.dataset.v==='1'}).eq('id',b.dataset.rd); adminMessages() });
   box.querySelectorAll('[data-rx]').forEach(b=>b.onclick=async()=>{ if(!await askc('حذف الرسالة نهائيًا؟'))return; await sb.from('messages').delete().eq('id',b.dataset.rx); adminMessages() });
 }
-/* ---------- admin ---------- */
+
+/* --- نتائج الامتحانات --- */
+async function adminExams(){
+  const box=$('#xlist'); if(!box) return;
+  const {data,error}=await sb.from('exam_results').select('subject,score,correct,total,hints_used,created_at,profiles(name,username)').order('created_at',{ascending:false}).limit(200);
+  if(error){box.innerHTML='<div class="notice small">تعذر تحميل النتائج</div>';return}
+  let sum='';
+  try{ const a=await sb.from('exam_results').select('user_id,subject,score').limit(10000); const ex=await sb.from('exams').select('subject'); const by={};
+    (ex.data||[]).forEach(e=>by[e.subject]={u:new Set(),n:0,t:0});
+    (a.data||[]).forEach(r=>{const o=by[r.subject]||(by[r.subject]={u:new Set(),n:0,t:0});o.u.add(r.user_id);o.n++;o.t+=r.score});
+    const ks=Object.keys(by).filter(k=>!/p\d+$/.test(k)).sort();
+    sum=ks.length?`<div class="ad-grid ad-grid-3">${ks.map(k=>`<div class="ad-stat"><span class="si">📝</span><b>${AR(by[k].u.size)}</b><span>${esc(exName(k))} · ${AR(by[k].n)} محاولة · متوسط ${AR(by[k].n?Math.round(by[k].t/by[k].n):0)}</span></div>`).join('')}</div>`:'';
+  }catch(e){}
+  const rows=(data||[]).map(r=>`<tr><td data-l="الاسم">${esc(r.profiles?r.profiles.name:'؟')}</td><td data-l="المستخدم" dir="ltr">${esc(r.profiles?r.profiles.username:'')}</td><td data-l="المادة">${esc(exName(r.subject))}</td><td data-l="الدرجة">${AR(r.score)} / ١٠٠ <small style="color:#667">(${AR(r.correct)}/${AR(r.total)})</small></td><td data-l="تلميحات">${AR(r.hints_used||0)}</td><td data-l="التاريخ">${fmt(r.created_at)}</td></tr>`).join('');
+  box.innerHTML=sum+(rows?`<div class="ad-tblwrap"><table class="ad-tbl"><thead><tr><th>الاسم</th><th>المستخدم</th><th>المادة</th><th>الدرجة</th><th>تلميحات</th><th>التاريخ</th></tr></thead><tbody>${rows}</tbody></table></div>`:'<div class="notice small">لا توجد نتائج بعد</div>');
+}
+
+/* --- المشرفون --- */
+async function adAdmins(){
+  const box=$('#alist'); if(!box) return;
+  const r=await sb.from('profiles').select('name,username').eq('is_admin',true).order('created_at');
+  box.innerHTML=(r.data||[]).map(p=>`<div class="ad-person"><span class="ad-av">${esc((p.name||'م').trim().charAt(0))}</span><span class="ad-pn">${esc(p.name)}<small dir="ltr">@${esc(p.username)}</small></span><span class="ad-tag">مشرف</span></div>`).join('')||'<div class="notice small">لا يوجد مشرفون</div>';
+}
+
+/* --- بطاقة الملخص --- */
+async function adMini(){
+  const box=$('#admini'); if(!box) return;
+  let avg=null,cnt=null;
+  try{ const q=await sb.rpc('rating_summary'); if(q.data){ avg=q.data.avg; cnt=q.data.count } }catch(e){}
+  let unread=null;
+  try{ const q=await sb.from('messages').select('is_read'); if(!q.error) unread=(q.data||[]).filter(m=>!m.is_read).length }catch(e){}
+  if(cnt!=null) adBadge('rate',cnt);
+  if(unread!=null) adBadge('msg',unread);
+  box.innerHTML=`<div class="ad-mini-r"><span>⭐ متوسط التقييم</span><b>${cnt?AR((+avg).toFixed(1))+' من ٥':'—'}</b><small>${cnt?AR(cnt)+' تقييم':'لا تقييمات'}</small></div>
+   <div class="ad-mini-r"><span>✉️ رسائل غير مقروءة</span><b>${unread==null?'—':AR(unread)}</b><small>${unread?'تحتاج رد':'لا شيء جديد'}</small></div>
+   <div class="ad-mini-r"><span>📄 ملفات التطبيق</span><b>${AR(files.length)}</b><small>ملفًا متاحًا للطلاب</small></div>`;
+}
+
+/* --- لوحة الإدارة --- */
 async function adminView(){
-  app.innerHTML=head('الإدارة')+'<div class="wrap"><div class="vload" style="color:#666">جارٍ التحميل…</div></div>';
+  app.innerHTML=head('الإدارة')+'<div class="wrap ad"><div class="vload" style="color:#667">جارٍ التحميل…</div></div>';
   pushBack(async()=>{await loadFiles();homeView()});
   const {data:st,error}=await sb.rpc('admin_stats');
   if(error){toast('غير مسموح');return}
-  const per=st.per_file||[];
+  const per=st.per_file||[], people=st.people||[];
   const subjName=k=>(SUBJECTS.find(s=>s.k===k)||{}).t||k;
+  const active24=people.filter(p=>p.last_open&&Date.now()-new Date(p.last_open).getTime()<864e5).length;
+  if(!AD_TABS.some(t=>t.k===adTab)) adTab='over';
+
   $('.wrap').innerHTML=`
-   <div class="stats">
-    <div class="stat"><b>${st.users}</b><span>مسجّلون (طلاب)</span></div>
-    <div class="stat"><b>${(st.people||[]).filter(p=>p.last_open&&Date.now()-new Date(p.last_open).getTime()<864e5).length}</b><span>نشطون آخر ٢٤ ساعة</span></div>
-    <div class="stat"><b>${st.active_7d}</b><span>نشطون آخر ٧ أيام</span></div>
-    <div class="stat"><b>${st.opens}</b><span>مرات فتح التطبيق</span></div>
-    <div class="stat"><b>${st.downloads}</b><span>تنزيلات الملفات</span></div>
-    <div class="stat"><b>${st.reads}</b><span>مرات القراءة</span></div>
-   </div>
-   <h2>نتائج الامتحانات</h2><div id="xlist"><div class="vload" style="color:#666">…</div></div>
-   <h2>التقييمات <span id="rcount"></span></h2><div id="rlist"><div class="vload" style="color:#666">…</div></div>
-   <h2>الرسائل والشكاوى <span id="mcount"></span></h2><div id="mlist"><div class="vload" style="color:#666">…</div></div>
-   <h2>إرسال إشعار للطلاب</h2>
-   <div class="card"><label>العنوان</label><input id="nt" type="text" maxlength="100"><label>المادة (اختياري)</label><select id="ns"><option value="">بدون</option>${SUBJECTS.map(s=>`<option value="${s.k}">${esc(s.t)}</option>`).join('')}</select><label>النص (اختياري)</label><textarea id="nbd" rows="2" maxlength="500"></textarea><div class="err" id="ne"></div><button class="btn p" id="nsend" style="width:100%;margin-top:6px">نشر الإشعار</button></div>
-   <h2>رفع ملف جديد</h2>
-   <div class="card">
-    <label>المادة</label><select id="us">${SUBJECTS.map(s=>`<option value="${s.k}">${esc(s.t)}</option>`).join('')}</select>
-    <label>عنوان الملف</label><input id="ut" type="text" maxlength="80">
-    <label>الملف (PDF)</label><input id="uf" type="file" accept="application/pdf">
-    <div class="err" id="ue"></div>
-    <button class="btn p" id="ub" style="width:100%">رفع</button>
-   </div>
-   <h2>الملفات وعدد التنزيلات</h2>
-   <div class="tw"><table><tr><th>المادة</th><th>الملف</th><th>تنزيل</th><th>قراءة</th><th></th></tr>
-   ${per.map(r=>`<tr><td>${esc(subjName(r.subject))}</td><td>${esc(r.title)}</td><td>${r.downloads}</td><td>${r.reads}</td><td><button class="btn d" data-del="${r.id}" style="padding:4px 10px">حذف</button></td></tr>`).join('')||'<tr><td colspan=5>لا ملفات</td></tr>'}
-   </table></div>
-   <h2>آخر نشاط للطلاب</h2>
-   <div class="tw"><table><tr><th>الاسم</th><th>المستخدم</th><th>آخر فتح</th><th>مرات الفتح</th></tr>
-   ${[...(st.people||[])].filter(p=>p.last_open).sort((a,b)=>new Date(b.last_open)-new Date(a.last_open)).slice(0,30).map(p=>`<tr><td>${esc(p.name)}</td><td dir="ltr">${esc(p.username)}</td><td>${fmt(p.last_open)}</td><td>${p.opens}</td></tr>`).join('')||'<tr><td colspan=4>لا أحد بعد</td></tr>'}
-   </table></div>
-   <h2>المشرفون</h2>
-   <div class="card"><div id="alist" style="margin-bottom:8px"><div class="vload" style="color:#666">…</div></div>
-    <label>اسم مستخدم الطالب</label><input id="au" type="text" dir="ltr" autocapitalize="none" autocomplete="off" placeholder="username">
-    <div class="err" id="ae"></div>
-    <div class="row2"><button class="btn p" id="aadd">تعيين كمشرف</button><button class="btn d" id="arem">إزالة الإشراف</button></div>
-    <div class="notice small">المشرف يرى كل لوحة الإدارة ويرفع الملفات ويرد على الرسائل. المشرف الأساسي لا يمكن إزالته.</div></div>
-   <h2>المسجّلون</h2>
-   <div class="tw"><table><tr><th>الاسم</th><th>المستخدم</th><th>التسجيل</th><th>آخر فتح</th><th>فتح</th></tr>
-   ${(st.people||[]).map(p=>`<tr><td>${esc(p.name)}</td><td dir="ltr">${esc(p.username)}</td><td>${fmt(p.created_at)}</td><td>${fmt(p.last_open)}</td><td>${p.opens}</td></tr>`).join('')||'<tr><td colspan=5>لا أحد بعد</td></tr>'}
-   </table></div>
-   <div class="notice small">رقم «المسجّلون» هو عدد الحسابات المنشأة، وهو أقرب رقم لعدد من استعمل التطبيق. عدد مرات تثبيت التطبيق على الهاتف لا يمكن قياسه بدقة.</div>`;
-  adminMessages(); adminRatings(); adminExams();
-  const loadAdmins=async()=>{ const r=await sb.from('profiles').select('name,username').eq('is_admin',true).order('created_at'); $('#alist').innerHTML=(r.data||[]).map(p=>`<div class="file"><div class="n">${esc(p.name)} <small dir="ltr" style="color:#667">@${esc(p.username)}</small></div></div>`).join('')||'—' };
-  loadAdmins();
+   <div class="ad-nav">${AD_TABS.map(t=>`<button class="ad-tab${t.k===adTab?' on':''}" data-tab="${t.k}"><span class="ai">${t.i}</span>${t.t}<span class="n" id="adn-${t.k}"></span></button>`).join('')}</div>
+
+   <section class="ad-sec" data-p="over">
+    ${adH('نظرة عامة','أرقام التطبيق باختصار: من دخل، ماذا قرأ، وماذا نزّل.')}
+    <div class="ad-grid">
+      <div class="ad-stat"><span class="si">👥</span><b>${AR(st.users)}</b><span>مسجّلون</span></div>
+      <div class="ad-stat"><span class="si">🔥</span><b>${AR(active24)}</b><span>نشطون آخر ٢٤ ساعة</span></div>
+      <div class="ad-stat"><span class="si">🗓️</span><b>${AR(st.active_7d)}</b><span>نشطون آخر ٧ أيام</span></div>
+      <div class="ad-stat"><span class="si">📱</span><b>${AR(st.opens)}</b><span>مرات فتح التطبيق</span></div>
+      <div class="ad-stat"><span class="si">⬇️</span><b>${AR(st.downloads)}</b><span>تنزيلات الملفات</span></div>
+      <div class="ad-stat"><span class="si">📖</span><b>${AR(st.reads)}</b><span>مرات القراءة</span></div>
+    </div>
+    <div class="card ad-mini" id="admini"><div class="ad-load">…</div></div>
+    <div class="notice small">رقم «المسجّلون» هو عدد الحسابات المنشأة، وهو أقرب رقم لعدد من استعمل التطبيق. عدد مرات تثبيت التطبيق على الهاتف لا يمكن قياسه بدقة.</div>
+   </section>
+
+   <section class="ad-sec" data-p="rate" hidden>
+    ${adH('التقييمات','تقييمات الطلبة: المتوسط، العدد، توزيع النجوم، ثم كل تقييم باسم صاحبه.','<button class="btn s" id="rreload">تحديث</button>')}
+    <div id="rlist"><div class="ad-load">جارٍ التحميل…</div></div>
+   </section>
+
+   <section class="ad-sec" data-p="msg" hidden>
+    ${adH('الرسائل والشكاوى','كل رسالة خاصة بصاحبها، والرد يظهر له وحده.','<button class="btn s" id="mreload">تحديث</button>')}
+    <div id="mlist"><div class="ad-load">جارٍ التحميل…</div></div>
+   </section>
+
+   <section class="ad-sec" data-p="exam" hidden>
+    ${adH('نتائج الامتحانات','من أدّى كل امتحان، وعدد المحاولات، ومتوسط الدرجات، وآخر ٢٠٠ نتيجة.')}
+    <div id="xlist"><div class="ad-load">جارٍ التحميل…</div></div>
+   </section>
+
+   <section class="ad-sec" data-p="files" hidden>
+    ${adH('الملفات','ارفع ملف PDF جديدًا، أو احذف ملفًا. الملف المرفوع يظهر للطلاب فورًا.')}
+    <div class="card ad-form">
+     <div class="ad-f"><label>المادة</label><select id="us">${SUBJECTS.map(s=>`<option value="${s.k}">${esc(s.t)}</option>`).join('')}</select></div>
+     <div class="ad-f"><label>عنوان الملف</label><input id="ut" type="text" maxlength="80" placeholder="مثال: ملخص المحاضرة الأولى"></div>
+     <div class="ad-f"><label>الملف (PDF)</label><input id="uf" type="file" accept="application/pdf"></div>
+     <div class="err" id="ue"></div>
+     <button class="btn p ad-wide" id="ub">رفع الملف</button>
+    </div>
+    <div class="ad-tblwrap"><table class="ad-tbl"><thead><tr><th>المادة</th><th>الملف</th><th>تنزيل</th><th>قراءة</th><th></th></tr></thead><tbody>
+     ${per.map(r=>`<tr><td data-l="المادة">${esc(subjName(r.subject))}</td><td data-l="الملف">${esc(r.title)}</td><td data-l="تنزيل">${AR(r.downloads)}</td><td data-l="قراءة">${AR(r.reads)}</td><td data-l=""><button class="btn d ad-xs" data-del="${r.id}">حذف</button></td></tr>`).join('')||'<tr><td colspan="5">لا ملفات</td></tr>'}
+    </tbody></table></div>
+   </section>
+
+   <section class="ad-sec" data-p="note" hidden>
+    ${adH('إشعار للطلاب','يظهر في جرس الإشعارات داخل التطبيق لكل الطلبة.')}
+    <div class="card ad-form">
+     <div class="ad-f"><label>العنوان</label><input id="nt" type="text" maxlength="100" placeholder="مثال: أُضيف ملف جديد في المواريث"></div>
+     <div class="ad-f"><label>المادة (اختياري)</label><select id="ns"><option value="">بدون</option>${SUBJECTS.map(s=>`<option value="${s.k}">${esc(s.t)}</option>`).join('')}</select></div>
+     <div class="ad-f"><label>النص (اختياري)</label><textarea id="nbd" rows="2" maxlength="500"></textarea></div>
+     <div class="err" id="ne"></div>
+     <button class="btn p ad-wide" id="nsend">نشر الإشعار</button>
+    </div>
+   </section>
+
+   <section class="ad-sec" data-p="admins" hidden>
+    ${adH('المشرفون','المشرف يرى كل لوحة الإدارة ويرفع الملفات ويرد على الرسائل. المشرف الأساسي لا يمكن إزالته.')}
+    <div class="card ad-form">
+     <div id="alist"><div class="ad-load">…</div></div>
+     <div class="ad-f"><label>اسم مستخدم الطالب</label><input id="au" type="text" dir="ltr" autocapitalize="none" autocomplete="off" placeholder="username"></div>
+     <div class="err" id="ae"></div>
+     <div class="row2"><button class="btn p" id="aadd">تعيين كمشرف</button><button class="btn d" id="arem">إزالة الإشراف</button></div>
+    </div>
+   </section>
+
+   <section class="ad-sec" data-p="people" hidden>
+    ${adH('الطلاب','كل الحسابات المسجّلة، وتاريخ التسجيل، وآخر فتح.')}
+    <div class="ad-tblwrap"><table class="ad-tbl"><thead><tr><th>الاسم</th><th>المستخدم</th><th>التسجيل</th><th>آخر فتح</th><th>فتح</th></tr></thead><tbody>
+     ${people.map(p=>`<tr><td data-l="الاسم">${esc(p.name)}</td><td data-l="المستخدم" dir="ltr">${esc(p.username)}</td><td data-l="التسجيل">${fmt(p.created_at)}</td><td data-l="آخر فتح">${fmt(p.last_open)}</td><td data-l="مرات الفتح">${AR(p.opens)}</td></tr>`).join('')||'<tr><td colspan="5">لا أحد بعد</td></tr>'}
+    </tbody></table></div>
+   </section>`;
+
+  const loaders={over:adMini,rate:adminRatings,msg:adminMessages,exam:adminExams,files:()=>{},note:()=>{},admins:adAdmins,people:()=>{}};
+  const show=k=>{
+    adTab=k;
+    app.querySelectorAll('.ad-tab').forEach(b=>b.classList.toggle('on',b.dataset.tab===k));
+    app.querySelectorAll('.ad-sec').forEach(s=>{ s.hidden=s.dataset.p!==k });
+    (loaders[k]||(()=>{}))();
+    try{ window.scrollTo({top:0,behavior:'smooth'}) }catch(e){}
+  };
+  app.querySelectorAll('.ad-tab').forEach(b=>b.onclick=()=>show(b.dataset.tab));
+  show(adTab);
+  adMini();
+
+  $('#rreload').onclick=adminRatings; $('#mreload').onclick=adminMessages;
+
   const setAdm=async make=>{ const u=$('#au').value.trim().toLowerCase().replace(/^@/,''), e=$('#ae'); e.textContent=''; if(!u){e.textContent='اكتب اسم المستخدم';return}
     if(!await askc(make?'تعيين @'+u+' مشرفًا؟ سيصبح قادرًا على رؤية كل لوحة الإدارة.':'إزالة الإشراف عن @'+u+'؟'))return;
     let r; try{ r=await sb.rpc('set_admin',{p_username:u,p_make:make}) }catch(x){ r={error:x} }
     if(r.error||!r.data){e.textContent='تعذر التنفيذ، حاول مرة أخرى';return}
     if(!r.data.ok){e.textContent=r.data.err==='notfound'?'لا يوجد طالب بهذا الاسم':'لا يمكن إزالة الإشراف عن المشرف الأساسي أو عن نفسك';return}
-    toast(make?'تم تعيينه مشرفًا':'تمت إزالة الإشراف'); $('#au').value=''; loadAdmins() };
+    toast(make?'تم تعيينه مشرفًا':'تمت إزالة الإشراف'); $('#au').value=''; adAdmins() };
   $('#aadd').onclick=()=>setAdm(true); $('#arem').onclick=()=>setAdm(false);
+
   app.querySelectorAll('[data-del]').forEach(b=>b.onclick=async()=>{
     if(!await askc('حذف الملف نهائيًا؟'))return;
     const f=files.find(x=>x.id===b.dataset.del);
@@ -671,10 +778,10 @@ async function adminView(){
     $('#ub').disabled=true; $('#ub').textContent='جارٍ الرفع…';
     const path=`${subject}/${Date.now().toString(36)}${Math.random().toString(36).slice(2,6)}.pdf`;
     const up=await sb.storage.from('files').upload(path,file,{contentType:'application/pdf'});
-    if(up.error){ue.textContent='فشل الرفع: '+up.error.message;$('#ub').disabled=false;$('#ub').textContent='رفع';return}
+    if(up.error){ue.textContent='فشل الرفع: '+up.error.message;$('#ub').disabled=false;$('#ub').textContent='رفع الملف';return}
     const mx=Math.max(0,...files.filter(f=>f.subject===subject).map(f=>f.sort));
     const ins=await sb.from('files').insert({subject,title,path,sort:mx+1});
-    if(ins.error){ue.textContent='فشل الحفظ';$('#ub').disabled=false;$('#ub').textContent='رفع';return}
+    if(ins.error){ue.textContent='فشل الحفظ';$('#ub').disabled=false;$('#ub').textContent='رفع الملف';return}
     toast('تم الرفع، ظهر الملف في التطبيق'); await loadFiles(); adminView();
   };
 }
