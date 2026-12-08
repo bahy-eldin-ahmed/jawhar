@@ -209,7 +209,7 @@ function subjectView(k){
    <div class="vpane" id="vp-exams" hidden>
    <div class="sechead" id="testhead"><h2>اختبر نفسك</h2><span class="secn">${esc(s.t)}</span></div>
    <div class="notice small" id="testhint">امتحانات المادة دي بس: الأول والثاني والسريع والشامل، وامتحانات أجزاء الكتاب، بنفس التصحيح والتلميحات والنتائج.</div>
-   <div id="testsec"></div>
+   <div id="testsec"><div id="testcomp"></div><div id="testparts"></div></div>
    </div>
    </div>`;
   pushBack(()=>homeView());
@@ -234,7 +234,7 @@ function subjectView(k){
 const AR=n=>String(n).replace(/\d/g,d=>'٠١٢٣٤٥٦٧٨٩'[d]);
 const exName=sub=>{const pm=String(sub).match(/^(.*)p(\d+)$/); if(pm){const bb=(SUBJECTS.find(x=>x.k===pm[1])||{}).t||pm[1];return bb+' - الجزء '+AR(+pm[2])} const b=sub.replace(/[2345]$/,''),t=(SUBJECTS.find(x=>x.k===b)||{}).t||b;return t+(sub.endsWith('2')?' - الامتحان الثاني':sub.endsWith('3')?' - امتحان سريع':sub.endsWith('4')?' - الامتحان الشامل':' - الامتحان الأول')};
 async function examCard(k,s){
-  if(!document.querySelector('#testsec')) return;
+  if(!document.querySelector('#testcomp')) return;
   const keys=[k,k+'2',k+'3',k+'4',k+'5'];
   let exs=[],rows=[];
   try{
@@ -242,7 +242,7 @@ async function examCard(k,s){
     exs=(r.data||[]).sort((a,b)=>((b.questions||[]).length-(a.questions||[]).length)||(a.subject<b.subject?-1:1));
     if(exs.length){ const q=await sb.from('exam_results').select('subject,score,correct,total,created_at').in('subject',keys).eq('user_id',me.id).order('created_at',{ascending:false}); rows=q.data||[] }
   }catch(e){}
-  const w=document.querySelector('#testsec'); if(!w) return;
+  const w=document.querySelector('#testcomp'); if(!w) return;
   const st=exStats(rows);
   const compExam=exs.find(x=>x.subject===k+'5'&&((x.questions||[]).length>0));
   const comp=compExam?rows.filter(x=>x.subject===k+'5'):[];
@@ -307,7 +307,7 @@ async function partsSection(k,s){
     exs=(r.data||[]).sort((a,b)=>partNo(a.subject)-partNo(b.subject));
     if(exs.length){ const q=await sb.from('exam_results').select('subject,score,correct,total,created_at').like('subject',k+'p%').eq('user_id',me.id).order('created_at',{ascending:false}); (q.data||[]).forEach(x=>{ if(!lasts[x.subject]) lasts[x.subject]=x }) }
   }catch(e){}
-  const w=document.querySelector('#testsec'); if(!exs.length||!w) return;
+  const w=document.querySelector('#testparts'); if(!exs.length||!w) return;
   const g=document.createElement('details'); g.className='xgroup';
   g.innerHTML=`<summary><span class="xg-t">امتحانات أجزاء الكتاب</span><span class="xg-n">${AR(exs.length)} امتحانات</span></summary><div class="xg-b"><p class="xg-d">ذاكر جزءًا من الكتاب ثم امتحن عليه وحده: ١٠ أسئلة من صفحات الجزء.</p></div>`;
   const body=g.querySelector('.xg-b');
