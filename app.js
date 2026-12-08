@@ -663,6 +663,8 @@ async function adminView(){
   const per=st.per_file||[], people=st.people||[];
   const subjName=k=>(SUBJECTS.find(s=>s.k===k)||{}).t||k;
   const active24=people.filter(p=>p.last_open&&Date.now()-new Date(p.last_open).getTime()<864e5).length;
+  let tot=null; try{ const t=await sb.rpc('admin_totals'); if(t.data) tot=t.data }catch(e){}
+  const T={users:(tot&&tot.users!=null)?tot.users:st.users, opens:(tot&&tot.opens!=null)?tot.opens:st.opens, a24:(tot&&tot.active_24h!=null)?tot.active_24h:active24, a7:(tot&&tot.active_7d!=null)?tot.active_7d:st.active_7d};
   if(!AD_TABS.some(t=>t.k===adTab)) adTab='over';
 
   $('.wrap').innerHTML=`
@@ -671,10 +673,10 @@ async function adminView(){
    <section class="ad-sec" data-p="over">
     ${adH('نظرة عامة','أرقام التطبيق باختصار: من دخل، ماذا قرأ، وماذا نزّل.')}
     <div class="ad-grid">
-      <div class="ad-stat"><span class="si">👥</span><b>${AR(st.users)}</b><span>مسجّلون</span></div>
-      <div class="ad-stat"><span class="si">🔥</span><b>${AR(active24)}</b><span>نشطون آخر ٢٤ ساعة</span></div>
-      <div class="ad-stat"><span class="si">🗓️</span><b>${AR(st.active_7d)}</b><span>نشطون آخر ٧ أيام</span></div>
-      <div class="ad-stat"><span class="si">📱</span><b>${AR(st.opens)}</b><span>مرات فتح التطبيق</span></div>
+      <div class="ad-stat"><span class="si">👥</span><b>${AR(T.users)}</b><span>مسجّلون</span></div>
+      <div class="ad-stat"><span class="si">🔥</span><b>${AR(T.a24)}</b><span>نشطون آخر ٢٤ ساعة</span></div>
+      <div class="ad-stat"><span class="si">🗓️</span><b>${AR(T.a7)}</b><span>نشطون آخر ٧ أيام</span></div>
+      <div class="ad-stat"><span class="si">📱</span><b>${AR(T.opens)}</b><span>مرات فتح التطبيق</span></div>
       <div class="ad-stat"><span class="si">⬇️</span><b>${AR(st.downloads)}</b><span>تنزيلات الملفات</span></div>
       <div class="ad-stat"><span class="si">📖</span><b>${AR(st.reads)}</b><span>مرات القراءة</span></div>
     </div>
