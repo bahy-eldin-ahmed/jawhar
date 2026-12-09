@@ -159,7 +159,7 @@ function discCard(){ return `<section class="disc" aria-label="تنبيه">
    <ol class="disc-l">
     <li><span class="disc-n">١.</span><span class="disc-t">المحتوى لا يُغني عن الكتاب الجامعي المقرر ولا عن حضور المحاضرات، والمرجع عند أي خلاف هو المقرر الرسمي.</span></li>
     <li><span class="disc-n">٢.</span><span class="disc-t">المحتوى للاستخدام الدراسي الشخصي فقط، ويُمنع استخدامه أو توزيعه أو بيعه لأي غرض تجاري.</span></li>
-    <li><span class="disc-n">٣.</span><span class="disc-t">الملفات مرفوعة بواسطة الزملاء، وقد تحتوي أخطاء؛ راجع أستاذ المادة أو الكتاب قبل الاعتماد عليها.</span></li>
+    <li><span class="disc-n">٣.</span><span class="disc-t">الملفات مرفوعة بواسطة الزملاء، وقد تحتوي أخطاء؛ راجع الكتاب قبل الاعتماد عليها.</span></li>
     <li><span class="disc-n">٤.</span><span class="disc-t">القائم على التطبيق لا يتحمل أي مسؤولية عن أي ضرر أو خسارة ناتجة عن استخدام التطبيق أو الاعتماد على محتواه، والمسؤولية على المستخدم وحده.</span></li>
    </ol>
    <p class="disc-ok">باستخدامك التطبيق فأنت موافق على ما سبق.</p>
