@@ -152,6 +152,18 @@ function subjCard(s){
   if(!n) return `<div class="subj soon s-${s.k}"><span class="si">${SICO[s.k]||''}</span><span class="tx"><span class="t">${esc(s.t)}</span><small>سيُضاف قريبًا إن شاء الله</small></span><span class="c">قريبًا</span></div>`;
   return `<button class="subj s-${s.k}" data-k="${s.k}"><span class="si">${SICO[s.k]||''}</span><span class="tx"><span class="t">${esc(s.t)}</span><small>ملفات المادة وامتحاناتها</small></span><span class="c">${nFiles(n)}</span></button>`;
 }
+/* تنبيه إخلاء المسؤولية: بلوك ثابت آخر الصفحة الرئيسية (بدون أي زرار أو تفاعل) */
+function discCard(){ return `<section class="disc" aria-label="تنبيه">
+   <div class="disc-h">تنبيه</div>
+   <p class="disc-lead">هذا التطبيق مجهود شخصي تطوعي، مجاني لوجه الله، هدفه مساعدة الزملاء على المراجعة.</p>
+   <ol class="disc-l">
+    <li><span class="disc-n">١.</span><span class="disc-t">المحتوى لا يُغني عن الكتاب الجامعي المقرر ولا عن حضور المحاضرات، والمرجع عند أي خلاف هو المقرر الرسمي.</span></li>
+    <li><span class="disc-n">٢.</span><span class="disc-t">المحتوى للاستخدام الدراسي الشخصي فقط، ويُمنع استخدامه أو توزيعه أو بيعه لأي غرض تجاري.</span></li>
+    <li><span class="disc-n">٣.</span><span class="disc-t">الملفات مرفوعة بواسطة الزملاء، وقد تحتوي أخطاء؛ راجع أستاذ المادة أو الكتاب قبل الاعتماد عليها.</span></li>
+    <li><span class="disc-n">٤.</span><span class="disc-t">القائم على التطبيق لا يتحمل أي مسؤولية عن أي ضرر أو خسارة ناتجة عن استخدام التطبيق أو الاعتماد على محتواه، والمسؤولية على المستخدم وحده.</span></li>
+   </ol>
+   <p class="disc-ok">باستخدامك التطبيق فأنت موافق على ما سبق.</p>
+  </section>` }
 function homeView(){
   const topBtns = '<button id="bell" aria-label="الإشعارات">🔔<span class="bdg" id="bdg"></span></button>'+(me.is_admin?'<button id="adm">الإدارة</button>':'')+'<button id="out">خروج</button>';
   app.innerHTML = head('جوهر', topBtns)+`<div class="wrap">
@@ -170,7 +182,8 @@ function homeView(){
    <div class="card rate" id="rate"><div class="rt">قيّم جوهر</div><div class="stars" id="stars"><button data-s="1" aria-label="1 نجوم">★</button><button data-s="2" aria-label="2 نجوم">★</button><button data-s="3" aria-label="3 نجوم">★</button><button data-s="4" aria-label="4 نجوم">★</button><button data-s="5" aria-label="5 نجوم">★</button></div><textarea id="rc" rows="2" maxlength="1000" placeholder="رأيك أو تعليقك (اختياري)"></textarea><button class="btn p" id="rsave" style="width:100%;margin-top:8px">حفظ التقييم</button><div class="mh" id="rmsg"></div></div>
    <div class="card" id="pubr"></div>
    <div class="notice">${FILES_NOTICE}</div>
-   <div class="credit">فكرة وإشراف: بهي الدين | Bahy El Din</div></div>`;
+   <div class="credit">فكرة وإشراف: بهي الدين | Bahy El Din</div>
+   ${discCard()}</div>`;
   app.querySelectorAll('.subj[data-k]').forEach(b=>b.onclick=()=>subjectView(b.dataset.k));
   $('#out').onclick=async()=>{try{await sb.auth.signOut()}catch(e){} localStorage.removeItem('jw_me');me=null;authView()};
   $('#askb').onclick=()=>askHome();
