@@ -1,0 +1,75 @@
+name: people-sort-filter
+on:
+  push:
+    paths:
+      - '.github/workflows/people-sort-filter.yml'
+permissions:
+  contents: write
+jobs:
+  go:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply people sort filter and push
+        run: |
+          base64 -d > /tmp/patch6.py <<'B64'
+          IyAtKi0gY29kaW5nOiB1dGYtOCAtKi0KaW1wb3J0IGlvCmRlZiByZChwKTogcmV0dXJuIGlvLm9w
+          ZW4ocCwgZW5jb2Rpbmc9J3V0Zi04JykucmVhZCgpCmRlZiB3cihwLHMpOiBpby5vcGVuKHAsJ3cn
+          LGVuY29kaW5nPSd1dGYtOCcpLndyaXRlKHMpCmRlZiByZXAocCwgb2xkLCBuZXcsIGNvdW50PTEp
+          OgogICAgcz1yZChwKTsgZ290PXMuY291bnQob2xkKQogICAgaWYgZ290IT1jb3VudDogcmFpc2Ug
+          U3lzdGVtRXhpdCgnQU5DSE9SIEZBSUwgJXM6ICVkICh3YW50ICVkKTogJXInJShwLGdvdCxjb3Vu
+          dCxvbGRbOjgwXSkpCiAgICB3cihwLCBzLnJlcGxhY2Uob2xkLG5ldyxjb3VudCkpCgpyZXAoJ2Fw
+          cC5qcycsCiAiICBjb25zdCBhY3RpdmUyND1wZW9wbGUuZmlsdGVyKHA9PnAubGFzdF9vcGVuJiZE
+          YXRlLm5vdygpLW5ldyBEYXRlKHAubGFzdF9vcGVuKS5nZXRUaW1lKCk8ODY0ZTUpLmxlbmd0aDtc
+          biIsCiAiICBjb25zdCBhY3RpdmUyND1wZW9wbGUuZmlsdGVyKHA9PnAubGFzdF9vcGVuJiZEYXRl
+          Lm5vdygpLW5ldyBEYXRlKHAubGFzdF9vcGVuKS5nZXRUaW1lKCk8ODY0ZTUpLmxlbmd0aDtcbiIK
+          ICIgIGNvbnN0IHBlb3BsZVJvd3M9YXJyPT5hcnIubWFwKHA9PmA8dHI+PHRkIGRhdGEtbD1cItin
+          2YTYp9iz2YVcIj4ke2VzYyhwLm5hbWUpfTwvdGQ+PHRkIGRhdGEtbD1cItin2YTZhdiz2KrYrtiv
+          2YVcIiBkaXI9XCJsdHJcIj4ke2VzYyhwLnVzZXJuYW1lKX08L3RkPjx0ZCBkYXRhLWw9XCLYp9mE
+          2KrYs9is2YrZhFwiPiR7Zm10KHAuY3JlYXRlZF9hdCl9PC90ZD48dGQgZGF0YS1sPVwi2KLYrtix
+          INmB2KrYrVwiPiR7Zm10KHAubGFzdF9vcGVuKX08L3RkPjx0ZCBkYXRhLWw9XCLZhdix2KfYqiDY
+          p9mE2YHYqtitXCI+JHtBUihwLm9wZW5zKX08L3RkPjwvdHI+YCkuam9pbignJyl8fCc8dHI+PHRk
+          IGNvbHNwYW49XCI1XCI+2YTYpyDYo9it2K8g2KjYudivPC90ZD48L3RyPic7XG4iCiAiICBjb25z
+          dCBzb3J0UGVvcGxlPW09PnBlb3BsZS5zbGljZSgpLnNvcnQoKGEsYik9PiBtPT09J2FjdGl2ZScg
+          PyAoKG5ldyBEYXRlKGIubGFzdF9vcGVufHwwKS5nZXRUaW1lKCl8fDApLShuZXcgRGF0ZShhLmxh
+          c3Rfb3Blbnx8MCkuZ2V0VGltZSgpfHwwKSkgOiAoKG5ldyBEYXRlKGIuY3JlYXRlZF9hdHx8MCku
+          Z2V0VGltZSgpfHwwKS0obmV3IERhdGUoYS5jcmVhdGVkX2F0fHwwKS5nZXRUaW1lKCl8fDApKSk7
+          XG4iKQoKcmVwKCdhcHAuanMnLAogIiAgICA8ZGl2IGNsYXNzPVwiYWQtdGJsd3JhcFwiPjx0YWJs
+          ZSBjbGFzcz1cImFkLXRibFwiPjx0aGVhZD48dHI+PHRoPtin2YTYp9iz2YU8L3RoPjx0aD7Yp9mE
+          2YXYs9iq2K7Yr9mFPC90aD48dGg+2KfZhNiq2LPYrNmK2YQ8L3RoPjx0aD7Yotiu2LEg2YHYqtit
+          PC90aD48dGg+2YHYqtitPC90aD48L3RyPjwvdGhlYWQ+PHRib2R5PlxuICAgICAke3Blb3BsZS5t
+          YXAocD0+YDx0cj48dGQgZGF0YS1sPVwi2KfZhNin2LPZhVwiPiR7ZXNjKHAubmFtZSl9PC90ZD48
+          dGQgZGF0YS1sPVwi2KfZhNmF2LPYqtiu2K/ZhVwiIGRpcj1cImx0clwiPiR7ZXNjKHAudXNlcm5h
+          bWUpfTwvdGQ+PHRkIGRhdGEtbD1cItin2YTYqtiz2KzZitmEXCI+JHtmbXQocC5jcmVhdGVkX2F0
+          KX08L3RkPjx0ZCBkYXRhLWw9XCLYotiu2LEg2YHYqtitXCI+JHtmbXQocC5sYXN0X29wZW4pfTwv
+          dGQ+PHRkIGRhdGEtbD1cItmF2LHYp9iqINin2YTZgdiq2K1cIj4ke0FSKHAub3BlbnMpfTwvdGQ+
+          PC90cj5gKS5qb2luKCcnKXx8Jzx0cj48dGQgY29sc3Bhbj1cIjVcIj7ZhNinINij2K3YryDYqNi5
+          2K88L3RkPjwvdHI+J31cbiAgICA8L3Rib2R5PjwvdGFibGU+PC9kaXY+XG4iLAogIiAgICA8ZGl2
+          IGNsYXNzPVwiYWQtZlwiIHN0eWxlPVwibWF4LXdpZHRoOjMyMHB4O21hcmdpbjowIDAgMTJweFwi
+          PjxsYWJlbD7Yp9mE2KrYsdiq2YrYqDwvbGFiZWw+PHNlbGVjdCBpZD1cInBzb3J0XCI+PG9wdGlv
+          biB2YWx1ZT1cIm5ld1wiPtin2YTYo9it2K/YqyDYqtiz2KzZitmE2YvYpzwvb3B0aW9uPjxvcHRp
+          b24gdmFsdWU9XCJhY3RpdmVcIj7Yp9mE2KPYrdiv2Ksg2YHYqtit2YvYpyDZhNmE2KrYt9io2YrZ
+          gjwvb3B0aW9uPjwvc2VsZWN0PjwvZGl2PlxuIgogIiAgICA8ZGl2IGNsYXNzPVwiYWQtdGJsd3Jh
+          cFwiPjx0YWJsZSBjbGFzcz1cImFkLXRibFwiPjx0aGVhZD48dHI+PHRoPtin2YTYp9iz2YU8L3Ro
+          Pjx0aD7Yp9mE2YXYs9iq2K7Yr9mFPC90aD48dGg+2KfZhNiq2LPYrNmK2YQ8L3RoPjx0aD7Yotiu
+          2LEg2YHYqtitPC90aD48dGg+2YHYqtitPC90aD48L3RyPjwvdGhlYWQ+PHRib2R5IGlkPVwicHRi
+          XCI+XG4gICAgICR7cGVvcGxlUm93cyhzb3J0UGVvcGxlKCduZXcnKSl9XG4gICAgPC90Ym9keT48
+          L3RhYmxlPjwvZGl2PlxuIikKCnJlcCgnYXBwLmpzJywKICIgIGFwcC5xdWVyeVNlbGVjdG9yQWxs
+          KCcuYWQtdGFiJykuZm9yRWFjaChiPT5iLm9uY2xpY2s9KCk9PnNob3coYi5kYXRhc2V0LnRhYikp
+          O1xuICBzaG93KGFkVGFiKTtcbiIsCiAiICBhcHAucXVlcnlTZWxlY3RvckFsbCgnLmFkLXRhYicp
+          LmZvckVhY2goYj0+Yi5vbmNsaWNrPSgpPT5zaG93KGIuZGF0YXNldC50YWIpKTtcbiAgc2hvdyhh
+          ZFRhYik7XG4iCiAiICBjb25zdCBwcz0kKCcjcHNvcnQnKTsgaWYocHMpIHBzLm9uY2hhbmdlPSgp
+          PT57IGNvbnN0IHRiPSQoJyNwdGInKTsgaWYodGIpIHRiLmlubmVySFRNTD1wZW9wbGVSb3dzKHNv
+          cnRQZW9wbGUocHMudmFsdWUpKSB9O1xuIikKCnJlcCgnaW5kZXguaHRtbCcsJ2FwcC5qcz92PTU5
+          JywnYXBwLmpzP3Y9NjAnKQpyZXAoJ3N3LmpzJywiY29uc3QgQz0namF3aGFyLXY2Myc7IiwiY29u
+          c3QgQz0namF3aGFyLXY2NCc7IikKcmVwKCdzdy5qcycsIidzdHlsZS5jc3M/dj01MCcsJ2FwcC5q
+          cz92PTU5JyIsIidzdHlsZS5jc3M/dj01MCcsJ2FwcC5qcz92PTYwJyIpCnByaW50KCdwYXRjaDYg
+          b2snKQo=
+          B64
+          python3 /tmp/patch6.py
+          git rm -q .github/workflows/people-sort-filter.yml
+          git config user.name "github-actions"
+          git config user.email "actions@users.noreply.github.com"
+          git add -A
+          git commit -m "Admin students tab: sort by registration or last activity"
+          git push
