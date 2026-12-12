@@ -155,7 +155,7 @@ function wireFileRows(scope,list){
 function summariesView(){
   const list=files.filter(f=>isSumKey(f.subject));
   app.innerHTML = head(SUMT)+`<div class="wrap subjwrap s-sum">
-   <div class="shead"><span class="si">${SUMI}</span><div class="sht"><b>${SUMT}</b><small>${nFiles(list.length)} · ملخصات مقسّمة على المواد الخمسة</small></div></div>
+   <div class="shead"><span class="si">${SUMI}</span><div class="sht"><b>${SUMT}</b><small>${list.length?nFiles(list.length)+' · ':''}ملخصات مقسّمة على المواد الخمسة</small></div></div>
    <div class="notice small">ملخصات مجانية لوجه الله، أعدّها الزملاء للمراجعة، ولا تغني عن الكتاب الجامعي المقرر.</div>
    ${SUMG.map(g=>{ const l=list.filter(f=>f.subject===g.k);
      return `<div class="sumgrp"><div class="sechead"><h2>${esc(g.t)}</h2>${l.length?`<span class="secn">${nFiles(l.length)}</span>`:''}</div>
