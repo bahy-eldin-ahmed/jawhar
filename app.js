@@ -296,7 +296,9 @@ function uploadView(){
     <label>المادة أو القسم</label>
     <select id="upk">${opts.map(o=>`<option value="${o.k}">${esc(o.t)}</option>`).join('')}</select>
     <label>الملف (PDF)</label>
-    <input id="upf" type="file" accept="application/pdf,.pdf">
+    <input id="upf" type="file" accept="application/pdf,.pdf" hidden>
+    <button class="btn" id="uppick" style="width:100%">اختار ملف PDF</button>
+    <div id="upname" style="font-size:13px;color:var(--mut);margin-top:6px;text-align:center"></div>
     <div class="err" id="uperr"></div>
     <button class="btn p" id="upgo" style="width:100%;margin-top:6px">رفع الملف</button>
    </div>
@@ -304,6 +306,8 @@ function uploadView(){
    </div>`;
   pushBack(()=>homeView());
   $('#mylist').onclick=myUploadsView;
+  $('#uppick').onclick=()=>$('#upf').click();
+  $('#upf').onchange=()=>{ const f=$('#upf').files&&$('#upf').files[0], n=$('#upname'); if(n) n.textContent=f?f.name:'' };
   const e=$('#uperr'), go=$('#upgo');
   go.onclick=async()=>{
     e.textContent='';
@@ -320,7 +324,7 @@ function uploadView(){
       const m=String(ins.error.message||'');
       e.textContent=m.includes('DAILY_LIMIT')?'وصلت الحد: ٣ ملفات في اليوم':m.includes('TOO_BIG')?'الملف أكبر من ٢٠ ميجا':m.includes('NOT_PDF')?'الملف لازم يكون PDF':'تعذر الحفظ، حاول تاني';
       go.disabled=false; go.textContent='رفع الملف'; return }
-    go.disabled=false; go.textContent='رفع الملف'; $('#upf').value='';
+    go.disabled=false; go.textContent='رفع الملف'; $('#upf').value=''; const un=$('#upname'); if(un) un.textContent='';
     toast('تم رفع الملف، هيظهر بعد مراجعة الإدارة');
     setTimeout(()=>myUploadsView(),900);
   };
