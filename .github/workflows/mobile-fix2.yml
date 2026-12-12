@@ -1,0 +1,67 @@
+name: mobile-fix2
+on:
+  push:
+    paths:
+      - '.github/workflows/mobile-fix2.yml'
+permissions:
+  contents: write
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: apply
+        env:
+          REPO_DIR: ${{ github.workspace }}
+        run: |
+          base64 -d > /tmp/p.py <<'B64'
+          aW1wb3J0IGlvLG9zCm9zLmNoZGlyKG9zLmVudmlyb24uZ2V0KCdSRVBPX0RJ
+          UicsJy90bXAvYnVpbGQ2JykpCmRlZiByZChwKToKICAgIHdpdGggaW8ub3Bl
+          bihwLGVuY29kaW5nPSd1dGYtOCcpIGFzIGY6IHJldHVybiBmLnJlYWQoKQpk
+          ZWYgd3IocCxzKToKICAgIHdpdGggaW8ub3BlbihwLCd3JyxlbmNvZGluZz0n
+          dXRmLTgnKSBhcyBmOiBmLndyaXRlKHMpCgphPXJkKCdhcHAuanMnKQppZiAn
+          dmFjdHMnIG5vdCBpbiBhOgogICAgb2xkPXUnPC9kaXY+PGRpdiBjbGFzcz0i
+          dmIiPjxidXR0b24gY2xhc3M9ImJ0biBwIiBkYXRhLXBsYXk9JwogICAgYXNz
+          ZXJ0IG9sZCBpbiBhLCAncm93IGFuY2hvciBtaXNzaW5nJwogICAgYT1hLnJl
+          cGxhY2Uob2xkLCB1JzwvZGl2PjxkaXYgY2xhc3M9InZhY3RzIj48YnV0dG9u
+          IGNsYXNzPSJidG4gcCIgZGF0YS1wbGF5PScsIDEpCiAgICB3cignYXBwLmpz
+          JyxhKTsgcHJpbnQoJ2FwcC5qcyBwYXRjaGVkJykKZWxzZTogcHJpbnQoJ2Fw
+          cC5qcyBhbHJlYWR5IHBhdGNoZWQnKQoKcz1yZCgnc3R5bGUuY3NzJykKcz1z
+          LnJlcGxhY2UodScudnJvdyAudmJ7ZGlzcGxheTpmbGV4O2dhcDo4cHg7Zmxl
+          eDpub25lO2ZsZXgtd3JhcDp3cmFwfScsCiAgICAgICAgICAgIHUnLnZyb3cg
+          LnZhY3Rze2Rpc3BsYXk6ZmxleDtnYXA6OHB4O2ZsZXg6bm9uZTtmbGV4LXdy
+          YXA6d3JhcDttaW4td2lkdGg6MH1cbi52cm93IC52YWN0cyAuYnRue2hlaWdo
+          dDphdXRvO21pbi13aWR0aDowO2ZvbnQtc2l6ZToxMy41cHg7bGluZS1oZWln
+          aHQ6MS41O3doaXRlLXNwYWNlOm5vcm1hbH0nLDEpCnM9cy5yZXBsYWNlKHUn
+          LnZyb3cgLnZie21pbi13aWR0aDowfVxuJywgdScnLCAxKQpzPXMucmVwbGFj
+          ZSh1JyAgLnZyb3cgLnZie3dpZHRoOjEwMCU7ZmxleDoxIDEgYXV0bzttaW4t
+          d2lkdGg6MDtmbGV4LXdyYXA6d3JhcH1cbiAgLnZyb3cgLnZiIC5idG57Zmxl
+          eDoxIDEgNDUlO21pbi13aWR0aDowO3doaXRlLXNwYWNlOm5vcm1hbDtwYWRk
+          aW5nOjEwcHggOHB4fScsCiAgICAgICAgICAgIHUnICAudnJvdyAudmFjdHN7
+          d2lkdGg6MTAwJTtmbGV4OjEgMSBhdXRvfVxuICAudnJvdyAudmFjdHMgLmJ0
+          bntmbGV4OjEgMSA0NSU7cGFkZGluZzoxMHB4IDhweH0nLDEpCmFzc2VydCB1
+          Jy52cm93IC52Yicgbm90IGluIHMsICdsZWZ0b3ZlciAudmIgc2VsZWN0b3Jz
+          Jwp3cignc3R5bGUuY3NzJyxzKTsgcHJpbnQoJ3N0eWxlLmNzcyBwYXRjaGVk
+          JykKCmg9cmQoJ2luZGV4Lmh0bWwnKTsgaDA9aApoPWgucmVwbGFjZSgnc3R5
+          bGUuY3NzP3Y9NTQnLCdzdHlsZS5jc3M/dj01NScpLnJlcGxhY2UoJ2FwcC5q
+          cz92PTYzJywnYXBwLmpzP3Y9NjQnKQppZiBoIT1oMDogd3IoJ2luZGV4Lmh0
+          bWwnLGgpOyBwcmludCgnaW5kZXguaHRtbCBidW1wZWQnKQplbHNlOiBwcmlu
+          dCgnaW5kZXguaHRtbCB1bmNoYW5nZWQnKQoKdz1yZCgnc3cuanMnKTsgdzA9
+          dwp3PXcucmVwbGFjZSgnamF3aGFyLXY2OScsJ2phd2hhci12NzAnKS5yZXBs
+          YWNlKCdzdHlsZS5jc3M/dj01NCcsJ3N0eWxlLmNzcz92PTU1JykucmVwbGFj
+          ZSgnYXBwLmpzP3Y9NjMnLCdhcHAuanM/dj02NCcpCmlmIHchPXcwOiB3cign
+          c3cuanMnLHcpOyBwcmludCgnc3cuanMgYnVtcGVkJykKZWxzZTogcHJpbnQo
+          J3N3LmpzIHVuY2hhbmdlZCcpCg==
+          B64
+          python3 /tmp/p.py
+          git config user.name "patch-bot"
+          git config user.email "patch-bot@users.noreply.github.com"
+          git add app.js style.css index.html sw.js
+          git commit -m "video rows: rename action bar class, fix button sizing" || true
+          git push
+      - name: cleanup
+        if: always()
+        run: |
+          git rm -q .github/workflows/mobile-fix2.yml || true
+          git commit -m "remove mobile fix2 workflow" || true
+          git push || true
