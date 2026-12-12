@@ -507,3 +507,13 @@ html[data-theme=dark] small.rj{color:#f0a8a8}
 .disc-ok{margin:11px 0 0;padding-top:10px;border-top:1px dashed var(--line);font-weight:800;color:var(--ink);font-size:13px}
 html[data-theme=dark] .disc{box-shadow:none}
 html[data-theme=dark] .disc-h,html[data-theme=dark] .disc-n{color:var(--gold)}
+
+/* ===== قسم «ملخصات أسيوط» ===== */
+.subj.s-sum,.subjwrap.s-sum{--sc:#8e2f52;--sct:#f3e5ea;--scd:#6f2440;--scg:#f2e7eb;--sc2:#e08aa8;--sct2:#25171d;--scd2:#f0b3c6}
+html[data-theme=dark] .subj.s-sum,html[data-theme=dark] .subjwrap.s-sum{--sc:var(--sc2);--sct:var(--sct2);--scd:var(--scd2);--scg:var(--sct2)}
+html[data-theme=dark] .subjwrap.s-sum .shead{background:linear-gradient(135deg,#4a1730,#8e2f52)}
+.sumgrp{margin:0 0 4px}
+.sumgrp .sechead{margin:16px 2px 8px}
+.sumgrp:first-of-type .sechead{margin-top:6px}
+.soonbox{display:flex;align-items:center;justify-content:center;background:var(--card);border:1px dashed var(--line);border-radius:14px;padding:15px;margin:0 0 10px;color:var(--mut);font-weight:700;font-size:14.5px}
+html[data-theme=dark] .soonbox{background:#16211f}

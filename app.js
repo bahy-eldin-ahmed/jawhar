@@ -128,6 +128,43 @@ async function dlIds(){ try{return new Set((await dlList()).map(x=>x.fid))}catch
 const fmtSize=n=>n>1048576?(n/1048576).toFixed(1)+' م.ب':Math.max(1,Math.round(n/1024))+' ك.ب';
 async function logEvent(file_id,kind){ try{await sb.from('file_events').insert({file_id,kind})}catch(e){} }
 
+/* ---------- قسم «ملخصات أسيوط»: ملفات مقسّمة على المواد الخمسة، من غير امتحانات ---------- */
+const SUMK='sum_';                                    /* بادئة مفاتيح ملفات القسم في جدول files */
+const SUMT='ملخصات أسيوط';
+const SUMG=SUBJECTS.map(s=>({k:SUMK+s.k,t:s.t}));      /* المجموعات الخمس جوه القسم */
+const isSumKey=k=>String(k||'').indexOf(SUMK)===0;
+const subjLabel=k=>{ const s=SUBJECTS.find(x=>x.k===k); if(s) return s.t; const g=SUMG.find(x=>x.k===k); return g?SUMT+' · '+g.t:'' };
+const SUMI='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 12l9 5 9-5"/><path d="M3 16l9 5 9-5"/></svg>';
+function sumCard(){
+  const n=files.filter(f=>isSumKey(f.subject)).length;
+  return `<button class="subj s-sum" id="sumb"><span class="si">${SUMI}</span><span class="tx"><span class="t">${SUMT}<small>ملخصات المواد الخمسة، كل مادة في مجموعة لوحدها</small></span></span><span class="c">${n?nFiles(n):'انتظرونا'}</span></button>`;
+}
+function fileRowHTML(f){
+  return `<div class="file"><div class="n">${esc(f.title)}${f.uploaded_by?`<small>مرفوع بواسطة @${esc(f.uploaded_by)}</small>`:''}</div>
+     <button class="btn p" data-r="${f.id}">قراءة</button><button class="btn s" data-d="${f.id}">تنزيل</button><div class="dv"><button class="btn" data-sv="${f.id}">حفظ على الجهاز</button><button class="btn" data-ob="${f.id}">فتح في المتصفح</button></div></div>`;
+}
+function wireFileRows(scope,list){
+  const pick=id=>list.find(f=>f.id===id);
+  const lab=f=>({t:subjLabel(f.subject)||SUMT});
+  scope.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{const f=pick(b.dataset.r); readFile(f,lab(f))});
+  scope.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{const f=pick(b.dataset.d); downloadFile(f,lab(f),b)});
+  scope.querySelectorAll('[data-sv]').forEach(b=>b.onclick=()=>saveDevice(pick(b.dataset.sv),b));
+  scope.querySelectorAll('[data-ob]').forEach(b=>b.onclick=()=>openBrowser(pick(b.dataset.ob),b));
+  dlIds().then(ids=>scope.querySelectorAll('[data-d]').forEach(b=>{ if(ids.has(b.dataset.d)){b.textContent='✓ محمّل';b.disabled=true} }));
+}
+function summariesView(){
+  const list=files.filter(f=>isSumKey(f.subject));
+  app.innerHTML = head(SUMT)+`<div class="wrap subjwrap s-sum">
+   <div class="shead"><span class="si">${SUMI}</span><div class="sht"><b>${SUMT}</b><small>${nFiles(list.length)} · ملخصات مقسّمة على المواد الخمسة</small></div></div>
+   <div class="notice small">ملخصات مجانية لوجه الله، أعدّها الزملاء للمراجعة، ولا تغني عن الكتاب الجامعي المقرر.</div>
+   ${SUMG.map(g=>{ const l=list.filter(f=>f.subject===g.k);
+     return `<div class="sumgrp"><div class="sechead"><h2>${esc(g.t)}</h2>${l.length?`<span class="secn">${nFiles(l.length)}</span>`:''}</div>
+      ${l.length?l.map(fileRowHTML).join(''):'<div class="soonbox">انتظرونا</div>'}</div>` }).join('')}
+   </div>`;
+  pushBack(()=>homeView());
+  wireFileRows(app,list);
+}
+
 /* ---------- home ---------- */
 async function apkUpd(){
   try{
@@ -172,7 +209,8 @@ function homeView(){
    ${tgCard()}
    <input type="search" id="srch" class="srch" placeholder="ابحث عن ملف أو مادة…">
    <div id="sres"></div>
-   <div class="sechead"><h2>المواد</h2><span class="secn">${AR(SUBJECTS.length)} مواد · ${nFiles(files.length)}</span></div>
+   ${sumCard()}
+   <div class="sechead"><h2>المواد</h2><span class="secn">${AR(SUBJECTS.length)} مواد · ${nFiles(files.filter(f=>!isSumKey(f.subject)).length)}</span></div>
    ${SUBJECTS.map(subjCard).join('')}
    <div class="sechead"><h2>حسابك</h2></div>
    <button class="subj util" id="dlb"><span class="si">${UICO.dl}</span><span class="tx"><span class="t">التنزيلات<small>الملفات المحفوظة على جهازك</small></span></span><span class="c" id="dlc">…</span></button>
@@ -185,6 +223,7 @@ function homeView(){
    <div class="credit">فكرة وإشراف: بهي الدين | Bahy El Din</div>
    ${discCard()}</div>`;
   app.querySelectorAll('.subj[data-k]').forEach(b=>b.onclick=()=>subjectView(b.dataset.k));
+  const sumb=$('#sumb'); if(sumb) sumb.onclick=summariesView;
   $('#out').onclick=async()=>{try{await sb.auth.signOut()}catch(e){} localStorage.removeItem('jw_me');me=null;authView()};
   $('#askb').onclick=()=>askHome();
   $('#dlb').onclick=downloadsView;
@@ -202,9 +241,9 @@ function homeView(){
   if($('#cont')) $('#cont').onclick=()=>{const l=lsget(lastKey(),null);const f=files.find(x=>x.id===l.fid);const s=SUBJECTS.find(x=>x.k===f.subject)||{t:l.sname};readFile(f,s)};
   $('#srch').oninput=e=>{const q=e.target.value.trim(); const r=$('#sres');
     if(!q){r.innerHTML='';return}
-    const hit=files.filter(f=>{const s=(SUBJECTS.find(x=>x.k===f.subject)||{}).t||''; return (s+' '+f.title).includes(q)});
-    r.innerHTML=hit.length?hit.map(f=>{const s=SUBJECTS.find(x=>x.k===f.subject)||{t:''};return `<div class="file"><div class="n">${esc(s.t)} - ${esc(f.title)}</div><button class="btn p" data-sr="${f.id}">قراءة</button></div>`}).join(''):'<div class="notice small">لا نتائج</div>';
-    r.querySelectorAll('[data-sr]').forEach(b=>b.onclick=()=>{const f=files.find(x=>x.id===b.dataset.sr);readFile(f,SUBJECTS.find(x=>x.k===f.subject)||{t:''})})};
+    const hit=files.filter(f=>(subjLabel(f.subject)+' '+f.title).includes(q));
+    r.innerHTML=hit.length?hit.map(f=>`<div class="file"><div class="n">${esc(subjLabel(f.subject))} - ${esc(f.title)}</div><button class="btn p" data-sr="${f.id}">قراءة</button></div>`).join(''):'<div class="notice small">لا نتائج</div>';
+    r.querySelectorAll('[data-sr]').forEach(b=>b.onclick=()=>{const f=files.find(x=>x.id===b.dataset.sr);readFile(f,{t:subjLabel(f.subject)})})};
   dlList().then(l=>{const e=$('#dlc'); if(e) e.textContent=l.length?l.length+' ملفات':'لا شيء بعد'}).catch(()=>{});
   if(me.is_admin) $('#adm').onclick=adminView;
 }
@@ -271,7 +310,7 @@ async function myUploadsView(){
   pushBack(()=>homeView());
   let rows=[];
   try{ const r=await sb.from('uploads').select('*').eq('user_id',me.id).order('created_at',{ascending:false}); rows=r.data||[] }catch(e){}
-  const subjName=k=>(SUBJECTS.find(s=>s.k===k)||{}).t||k;
+  const subjName=k=>subjLabel(k)||k;
   const st=x=>x.status==='approved'?'<span class="st ok">منشور</span>':x.status==='rejected'?'<span class="st no">مرفوض</span>':'<span class="st wait">قيد المراجعة</span>';
   const dt=x=>{ try{ return new Date(x).toLocaleDateString('ar-EG',{day:'numeric',month:'short'}) }catch(e){ return '' } };
   $('.wrap').innerHTML=`<div class="notice small">أقصى ٣ ملفات في اليوم، PDF وبحد ٢٠ ميجا. الملف مايظهرش لباقي الطلبة غير بعد موافقة الإدارة، وهنا بتشوف حالته وسبب الرفض لو حصل.</div>
@@ -283,7 +322,7 @@ async function adminUploads(){
   try{ const r=await sb.from('uploads').select('*').order('created_at',{ascending:false}); rows=r.data||[] }catch(e){}
   const ids=[...new Set(rows.map(x=>x.user_id))];
   let pf={}; if(ids.length){ try{ const p=await sb.from('profiles').select('id,name,username').in('id',ids); (p.data||[]).forEach(u=>pf[u.id]=u) }catch(e){} }
-  const subjName=k=>(SUBJECTS.find(s=>s.k===k)||{}).t||k;
+  const subjName=k=>subjLabel(k)||k;
   const dt=x=>{ try{ return new Date(x).toLocaleString('ar-EG',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}) }catch(e){ return '' } };
   const pend=rows.filter(x=>x.status==='pending'), other=rows.filter(x=>x.status!=='pending');
   const row=x=>{ const u=pf[x.user_id]||{}; return `<div class="ad-up">
@@ -549,10 +588,10 @@ async function bellView(){
   lsset(bellKey(),Date.now());
   const ic={file:'📄',exam:'📝',note:'📢'}, lb={file:'ملف جديد',exam:'امتحان',note:'إشعار'};
   const w=$('.wrap'); if(!w) return;
-  w.innerHTML=items.length?items.map((x,i)=>{const sj=(SUBJECTS.find(s=>s.k===x.subject)||{}).t||'';const nw=new Date(x.ts).getTime()>seen;
+  w.innerHTML=items.length?items.map((x,i)=>{const sj=subjLabel(x.subject);const nw=new Date(x.ts).getTime()>seen;
     return `<button class="file bit${nw?' new':''}" data-i="${i}"><span class="bi">${ic[x.t]}</span><span class="n">${esc(x.title)}<small style="display:block;font-weight:400;color:var(--mut)">${lb[x.t]}${sj?' · '+esc(sj):''} · ${fmt(x.ts)}</small>${x.t==='note'&&x.body?`<span class="nb">${esc(x.body)}</span>`:''}</span>${nw?'<span class="nd">جديد</span>':''}</button>`}).join(''):'<div class="notice">لا توجد إشعارات</div>';
   w.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>{const x=items[+b.dataset.i], s=SUBJECTS.find(q=>q.k===x.subject);
-    if(x.t==='file'&&x.f) readFile(x.f,s||{t:''}); else if(s) subjectView(x.subject); else if(x.t==='note') return; else homeView() });
+    if(x.t==='file'&&x.f) readFile(x.f,s||{t:subjLabel(x.subject)}); else if(s) subjectView(x.subject); else if(x.t==='note') return; else homeView() });
 }
 async function downloadsView(){
   app.innerHTML=head('التنزيلات')+'<div class="wrap"><div class="vload" style="color:var(--mut)">…</div></div>';
@@ -891,7 +930,7 @@ async function adminView(){
   const {data:st,error}=await sb.rpc('admin_stats');
   if(error){toast('غير مسموح');return}
   const per=st.per_file||[], people=st.people||[];
-  const subjName=k=>(SUBJECTS.find(s=>s.k===k)||{}).t||k;
+  const subjName=k=>subjLabel(k)||k;
   const active24=people.filter(p=>p.last_open&&Date.now()-new Date(p.last_open).getTime()<864e5).length;
   let tot=null; try{ const t=await sb.rpc('admin_totals'); if(t.data) tot=t.data }catch(e){}
   const T={users:(tot&&tot.users!=null)?tot.users:st.users, opens:(tot&&tot.opens!=null)?tot.opens:st.opens, a24:(tot&&tot.active_24h!=null)?tot.active_24h:active24, a7:(tot&&tot.active_7d!=null)?tot.active_7d:st.active_7d};
@@ -932,7 +971,7 @@ async function adminView(){
    <section class="ad-sec" data-p="files" hidden>
     ${adH('الملفات','ارفع ملف PDF جديدًا، أو احذف ملفًا. الملف المرفوع يظهر للطلاب فورًا.')}
     <div class="card ad-form">
-     <div class="ad-f"><label>المادة</label><select id="us">${SUBJECTS.map(s=>`<option value="${s.k}">${esc(s.t)}</option>`).join('')}</select></div>
+     <div class="ad-f"><label>المادة</label><select id="us">${SUBJECTS.map(s=>`<option value="${s.k}">${esc(s.t)}</option>`).join('')}<optgroup label="${SUMT}">${SUMG.map(g=>`<option value="${g.k}">${SUMT} · ${esc(g.t)}</option>`).join('')}</optgroup></select></div>
      <div class="ad-f"><label>عنوان الملف</label><input id="ut" type="text" maxlength="80" placeholder="مثال: ملخص المحاضرة الأولى"></div>
      <div class="ad-f"><label>الملف (PDF)</label><input id="uf" type="file" accept="application/pdf"></div>
      <div class="err" id="ue"></div>
