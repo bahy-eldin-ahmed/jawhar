@@ -963,6 +963,8 @@ async function adminView(){
   const per=st.per_file||[], people=st.people||[];
   const subjName=k=>subjLabel(k)||k;
   const active24=people.filter(p=>p.last_open&&Date.now()-new Date(p.last_open).getTime()<864e5).length;
+  const peopleRows=arr=>arr.map(p=>`<tr><td data-l="الاسم">${esc(p.name)}</td><td data-l="المستخدم" dir="ltr">${esc(p.username)}</td><td data-l="التسجيل">${fmt(p.created_at)}</td><td data-l="آخر فتح">${fmt(p.last_open)}</td><td data-l="مرات الفتح">${AR(p.opens)}</td></tr>`).join('')||'<tr><td colspan="5">لا أحد بعد</td></tr>';
+  const sortPeople=m=>people.slice().sort((a,b)=> m==='active' ? ((new Date(b.last_open||0).getTime()||0)-(new Date(a.last_open||0).getTime()||0)) : ((new Date(b.created_at||0).getTime()||0)-(new Date(a.created_at||0).getTime()||0)));
   let tot=null; try{ const t=await sb.rpc('admin_totals'); if(t.data) tot=t.data }catch(e){}
   const T={users:(tot&&tot.users!=null)?tot.users:st.users, opens:(tot&&tot.opens!=null)?tot.opens:st.opens, a24:(tot&&tot.active_24h!=null)?tot.active_24h:active24, a7:(tot&&tot.active_7d!=null)?tot.active_7d:st.active_7d};
   if(!AD_TABS.some(t=>t.k===adTab)) adTab='over';
@@ -1041,8 +1043,9 @@ async function adminView(){
 
    <section class="ad-sec" data-p="people" hidden>
     ${adH('الطلاب','كل الحسابات المسجّلة، وتاريخ التسجيل، وآخر فتح.')}
-    <div class="ad-tblwrap"><table class="ad-tbl"><thead><tr><th>الاسم</th><th>المستخدم</th><th>التسجيل</th><th>آخر فتح</th><th>فتح</th></tr></thead><tbody>
-     ${people.map(p=>`<tr><td data-l="الاسم">${esc(p.name)}</td><td data-l="المستخدم" dir="ltr">${esc(p.username)}</td><td data-l="التسجيل">${fmt(p.created_at)}</td><td data-l="آخر فتح">${fmt(p.last_open)}</td><td data-l="مرات الفتح">${AR(p.opens)}</td></tr>`).join('')||'<tr><td colspan="5">لا أحد بعد</td></tr>'}
+    <div class="ad-f" style="max-width:320px;margin:0 0 12px"><label>الترتيب</label><select id="psort"><option value="new">الأحدث تسجيلًا</option><option value="active">الأحدث فتحًا للتطبيق</option></select></div>
+    <div class="ad-tblwrap"><table class="ad-tbl"><thead><tr><th>الاسم</th><th>المستخدم</th><th>التسجيل</th><th>آخر فتح</th><th>فتح</th></tr></thead><tbody id="ptb">
+     ${peopleRows(sortPeople('new'))}
     </tbody></table></div>
    </section>`;
 
@@ -1056,6 +1059,7 @@ async function adminView(){
   };
   app.querySelectorAll('.ad-tab').forEach(b=>b.onclick=()=>show(b.dataset.tab));
   show(adTab);
+  const ps=$('#psort'); if(ps) ps.onchange=()=>{ const tb=$('#ptb'); if(tb) tb.innerHTML=peopleRows(sortPeople(ps.value)) };
   adMini();
 
   $('#rreload').onclick=adminRatings; $('#mreload').onclick=adminMessages; $('#upreload').onclick=adminUploads;
