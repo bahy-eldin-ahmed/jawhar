@@ -1,0 +1,52 @@
+name: badge-patch
+on:
+  push:
+    paths:
+      - '.github/workflows/badge-patch.yml'
+permissions:
+  contents: write
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: apply
+        env:
+          REPO_DIR: ${{ github.workspace }}
+        run: |
+          base64 -d > /tmp/p.py <<'B64'
+          aW1wb3J0IGlvLG9zCm9zLmNoZGlyKG9zLmVudmlyb24uZ2V0KCdSRVBPX0RJ
+          UicsJy90bXAvYnVpbGQyJykpCmRlZiByZChwKToKICAgIHdpdGggaW8ub3Bl
+          bihwLGVuY29kaW5nPSd1dGYtOCcpIGFzIGY6IHJldHVybiBmLnJlYWQoKQpk
+          ZWYgd3IocCxzKToKICAgIHdpdGggaW8ub3BlbihwLCd3JyxlbmNvZGluZz0n
+          dXRmLTgnKSBhcyBmOiBmLndyaXRlKHMpCnM9cmQoJ3N0eWxlLmNzcycpCm9s
+          ZD11Ii5zdWJqIC5je2ZsZXg6bm9uZTtiYWNrZ3JvdW5kOnZhcigtLXNjdCk7
+          Y29sb3I6dmFyKC0tc2NkKTtib3JkZXItcmFkaXVzOjk5OXB4O3BhZGRpbmc6
+          NHB4IDExcHg7Zm9udC1zaXplOjEyLjVweDtmb250LXdlaWdodDo4MDA7d2hp
+          dGUtc3BhY2U6bm93cmFwO2xpbmUtaGVpZ2h0OjEuNn0iCm5ldz11Ii5zdWJq
+          IC5je2ZsZXg6bm9uZTtiYWNrZ3JvdW5kOnZhcigtLXNjdCk7Y29sb3I6dmFy
+          KC0tc2NkKTtib3JkZXItcmFkaXVzOjk5OXB4O3BhZGRpbmc6NHB4IDExcHg7
+          Zm9udC1zaXplOjE1cHg7Zm9udC13ZWlnaHQ6ODAwO3doaXRlLXNwYWNlOm5v
+          d3JhcDtsaW5lLWhlaWdodDoxLjZ9Igphc3NlcnQgb2xkIGluIHMsICdiYWRn
+          ZSBydWxlIG5vdCBmb3VuZCcKcz1zLnJlcGxhY2Uob2xkLG5ldywxKQp3cign
+          c3R5bGUuY3NzJyxzKQpwcmludCgnc3R5bGUuY3NzIGJhZGdlIGZvbnQgYnVt
+          cGVkJykKaD1yZCgnaW5kZXguaHRtbCcpCmgyPWgucmVwbGFjZSgnc3R5bGUu
+          Y3NzP3Y9NTEnLCdzdHlsZS5jc3M/dj01MicpCmlmIGgyIT1oOiB3cignaW5k
+          ZXguaHRtbCcsaDIpOyBwcmludCgnaW5kZXguaHRtbCBidW1wZWQnKQp3PXJk
+          KCdzdy5qcycpCncyPXcucmVwbGFjZSgnamF3aGFyLXY2NScsJ2phd2hhci12
+          NjYnKS5yZXBsYWNlKCdzdHlsZS5jc3M/dj01MScsJ3N0eWxlLmNzcz92PTUy
+          JykKaWYgdzIhPXc6IHdyKCdzdy5qcycsdzIpOyBwcmludCgnc3cuanMgYnVt
+          cGVkJykK
+          B64
+          python3 /tmp/p.py
+          git config user.name "patch-bot"
+          git config user.email "patch-bot@users.noreply.github.com"
+          git add style.css index.html sw.js
+          git commit -m "count badge: larger font" || true
+          git push
+      - name: cleanup
+        if: always()
+        run: |
+          git rm -q .github/workflows/badge-patch.yml || true
+          git commit -m "remove badge patch workflow" || true
+          git push || true
