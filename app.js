@@ -152,7 +152,7 @@ const vfmt=s=>{ s=Math.max(0,Math.floor(s||0)); const m=Math.floor(s/60), r=s%60
 function vidTotal(){ return vids? vids.reduce((a,s)=>a+((s.videos||[]).length),0):0 }
 function vidCard(){
   const n=vidTotal();
-  return `<button class="subj s-vid" id="vidb"><span class="si">${VIDI}</span><span class="tx"><span class="t">شرح بالفيديو<small>دروس مصوّرة للمواد، تتشغّل جوه جوهر من غير تنزيل</small></span></span><span class="c" id="vidc">${n?nFiles(n):'…'}</span></button>`;
+  return `<button class="subj s-vid" id="vidb"><span class="si">${VIDI}</span><span class="tx"><span class="t">شرح بالفيديو<small>دروس مصوّرة للمواد، تتشغّل جوه جوهر من غير تنزيل</small></span></span><span class="c" id="vidc">${n?AR(n)+' فيديو':'…'}</span></button>`;
 }
 async function loadVids(){
   try{
@@ -162,7 +162,7 @@ async function loadVids(){
     vids=Array.isArray(d.subjects)?d.subjects.filter(s=>s&&s.videos&&s.videos.length):[];
   }catch(e){ vids=[]; }
   const c=document.getElementById('vidc');
-  if(c){ const n=vidTotal(); c.textContent=n?nFiles(n):'انتظروا' }
+  if(c){ const n=vidTotal(); c.textContent=n?AR(n)+' فيديو':'انتظرونا' }
   return vids;
 }
 const vidIcon=s=>{ const id=String((s&&s.id)||''); if(id.indexOf('exec')>=0) return SICO.tanfidh||''; if(id.indexOf('mawar')>=0||id.indexOf('mirath')>=0) return SICO.mirath||''; if(id.indexOf('contract')>=0) return SICO.contracts||''; if(id.indexOf('commerc')>=0) return SICO.commercial||''; if(id.indexOf('muqar')>=0) return SICO.muqaran||''; return '' };
@@ -182,11 +182,11 @@ function videosView(){
     for(const s of list){ const i=vlast(s.id), x=(s.videos||[])[i], p=x&&P[x.id];
       if(p&&p.t>10&&!p.done&&(!p.d||p.t<p.d-5)){ rb=`<div class="vresume">وصلت لـ <b>${esc(x.label||'')}</b> ووقفت عند ${vfmt(p.t)} <button class="btn p" data-cont="${esc(s.id)}">▶ كمّل من هناك</button></div>`; break } }
     app.innerHTML=head('شرح بالفيديو')+`<div class="wrap subjwrap s-vid">
-      <div class="shead"><span class="si">${VIDI}</span><div class="sht"><b>شرح بالفيديو</b><small>${nFiles(vidTotal())} · دروس مصوّرة للمواد</small></div></div>
+      <div class="shead"><span class="si">${VIDI}</span><div class="sht"><b>شرح بالفيديو</b><small>${AR(vidTotal())} فيديو · دروس مصوّرة للمواد</small></div></div>
       <div class="notice small">الدروس من مكتبة المواد، وتشتغل هنا مباشرة، وكل درس ليه تنزيل يتشاف بدون نت.</div>
       ${rb}
       ${list.map(s=>{ const sid=esc(s.id), n=(s.videos||[]).length;
-        return `<button class="subj sumrow" data-g="${sid}" aria-expanded="false"><span class="si">${vidIcon(s)}</span><span class="tx"><span class="t">${esc(s.name||'')}<small>اضغط لعرض الدروس</small></span></span><span class="c">${nFiles(n)}</span></button>
+        return `<button class="subj sumrow" data-g="${sid}" aria-expanded="false"><span class="si">${vidIcon(s)}</span><span class="tx"><span class="t">${esc(s.name||'')}<small>اضغط لعرض الدروس</small></span></span><span class="c">${AR(n)} فيديو</span></button>
         <div class="sumfiles" id="sf-${sid}" hidden>${s.source?`<div class="vsrc">المصدر: ${esc(s.source)}</div>`:''}${(s.videos||[]).map(v=>vrowHTML(s,v,P)).join('')}</div>`; }).join('')}
       ${VIDFOOT}
       </div>`;
