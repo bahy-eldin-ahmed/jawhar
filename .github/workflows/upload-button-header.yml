@@ -1,0 +1,131 @@
+name: upload-button-header
+on:
+  push:
+    paths:
+      - '.github/workflows/upload-button-header.yml'
+permissions:
+  contents: write
+jobs:
+  go:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply upload button move and push
+        run: |
+          base64 -d > /tmp/patch3.py <<'B64'
+          IyAtKi0gY29kaW5nOiB1dGYtOCAtKi0KaW1wb3J0IGlvCgpkZWYgcmQocCk6IHJldHVybiBpby5v
+          cGVuKHAsIGVuY29kaW5nPSd1dGYtOCcpLnJlYWQoKQpkZWYgd3IocCwgcyk6IGlvLm9wZW4ocCwg
+          J3cnLCBlbmNvZGluZz0ndXRmLTgnKS53cml0ZShzKQpkZWYgcmVwKHAsIG9sZCwgbmV3LCBjb3Vu
+          dD0xKToKICAgIHMgPSByZChwKTsgZ290ID0gcy5jb3VudChvbGQpCiAgICBpZiBnb3QgIT0gY291
+          bnQ6IHJhaXNlIFN5c3RlbUV4aXQoJ0FOQ0hPUiBGQUlMICVzOiBmb3VuZCAlZCAod2FudCAlZCk6
+          ICVyJyAlIChwLCBnb3QsIGNvdW50LCBvbGRbOjkwXSkpCiAgICB3cihwLCBzLnJlcGxhY2Uob2xk
+          LCBuZXcsIGNvdW50KSkKCnMgPSByZCgnYXBwLmpzJykKCiMgMSkg2LTZitmEINmD2KfYsdiqINin
+          2YTYsdmB2Lkg2YXZhiDYtdmB2K3YqSDYp9mE2YXYp9iv2KkKQ0FSRCA9ICcgICA8ZGl2IGNsYXNz
+          PSJ1cGNhcmQiPjxzcGFuIGNsYXNzPSJ1Y2kiPiR7VUlDTy51cH08L3NwYW4+PGRpdiBjbGFzcz0i
+          biI+PGI+2KfYsdmB2Lkg2YXZhNmBINmE2YTZhdin2K/YqTwvYj48c21hbGw+UERGINmB2YLYt9iM
+          INij2YLYtdmJINmi2aAg2YXZitis2KfYjCDZiNmjINmF2YTZgdin2Kog2YHZiiDYp9mE2YrZiNmF
+          LiDYp9mE2YXZhNmBINmF2KfZiti42YfYsdi0INmE2YTYt9mE2KjYqSDYutmK2LEg2KjYudivINmF
+          2LHYp9is2LnYqSDYp9mE2KXYr9in2LHYqS48L3NtYWxsPjwvZGl2PjxidXR0b24gY2xhc3M9ImJ0
+          biBwIiBpZD0idXBidG4iPtin2K7YqtixINmF2YTZgSBQREY8L2J1dHRvbj48aW5wdXQgdHlwZT0i
+          ZmlsZSIgaWQ9InVwaW4iIGFjY2VwdD0iYXBwbGljYXRpb24vcGRmLC5wZGYiIGhpZGRlbj48ZGl2
+          IGNsYXNzPSJlcnIiIGlkPSJ1cGVyciI+PC9kaXY+PC9kaXY+XG4nCmlmIHMuY291bnQoQ0FSRCkg
+          IT0gMTogcmFpc2UgU3lzdGVtRXhpdCgnQU5DSE9SIEZBSUwgY2FyZCcpCnMgPSBzLnJlcGxhY2Uo
+          Q0FSRCwgJycpCgojIDIpINi02YrZhCDYqtmI2LXZitmEINiy2LHYp9ixINin2YTYsdmB2Lkg2KfZ
+          hNmC2K/ZitmFINmF2YYg2LXZgdit2Kkg2KfZhNmF2KfYr9ipCmEgPSBzLmluZGV4KCIgICgoKT0+
+          eyBjb25zdCB1cGI9JCgnI3VwYnRuJykiKQpiID0gcy5pbmRleCgiICBjb25zdCB2dGFicz1hcHAu
+          cXVlcnlTZWxlY3RvckFsbCgnW2RhdGEtdnRdJyk7IiwgYSkKcyA9IHNbOmFdICsgc1tiOl0KCiMg
+          Mykg2K/Yp9mE2Kkg2KfZhNix2YHYuSDYp9mE2KzYr9mK2K/YqSDZhdmGINin2YTZh9mK2K/YsQpV
+          UCA9ICIiIi8qIC0tLS0tLS0tLS0g2LHZgdi5INmF2YTZgSDZhdmGINiy2LHYp9ixINin2YTZh9mK
+          2K/YsSAtLS0tLS0tLS0tICovCmZ1bmN0aW9uIHVwbG9hZFRhcmdldHMoKXsgcmV0dXJuIFNVQkpF
+          Q1RTLm1hcChzPT4oe2s6cy5rLHQ6cy50fSkpLmNvbmNhdChTVU1HLm1hcChnPT4oe2s6Zy5rLHQ6
+          U1VNVCsnIMK3ICcrZy50fSkpKSB9CmZ1bmN0aW9uIHVwbG9hZFZpZXcoKXsKICBjb25zdCBvcHRz
+          PXVwbG9hZFRhcmdldHMoKTsKICBhcHAuaW5uZXJIVE1MID0gaGVhZCgn2KfYsdmB2Lkg2YXZhNmB
+          JykrYDxkaXYgY2xhc3M9IndyYXAiPgogICA8ZGl2IGNsYXNzPSJub3RpY2Ugc21hbGwiPtin2K7Y
+          qtin2LEg2KfZhNmF2KfYr9ipINij2Ygg2KfZhNmC2LPZhSDYp9mE2YTZiiDYp9mE2YXZhNmBINmK
+          2KrYqNi52YcuIFBERiDZgdmC2LfYjCDYo9mC2LXZiSDZotmgINmF2YrYrNin2Iwg2YjZoyDZhdmE
+          2YHYp9iqINmB2Yog2KfZhNmK2YjZhS4g2KfZhNmF2YTZgSDZhdin2YrYuNmH2LHYtCDZhNio2KfZ
+          gtmKINin2YTYt9mE2KjYqSDYutmK2LEg2KjYudivINmF2LHYp9is2LnYqSDYp9mE2KXYr9in2LHY
+          qS48L2Rpdj4KICAgPGRpdiBjbGFzcz0iY2FyZCI+CiAgICA8bGFiZWw+2KfZhNmF2KfYr9ipINij
+          2Ygg2KfZhNmC2LPZhTwvbGFiZWw+CiAgICA8c2VsZWN0IGlkPSJ1cGsiPiR7b3B0cy5tYXAobz0+
+          YDxvcHRpb24gdmFsdWU9IiR7by5rfSI+JHtlc2Moby50KX08L29wdGlvbj5gKS5qb2luKCcnKX08
+          L3NlbGVjdD4KICAgIDxsYWJlbD7Yp9mE2YXZhNmBIChQREYpPC9sYWJlbD4KICAgIDxpbnB1dCBp
+          ZD0idXBmIiB0eXBlPSJmaWxlIiBhY2NlcHQ9ImFwcGxpY2F0aW9uL3BkZiwucGRmIj4KICAgIDxk
+          aXYgY2xhc3M9ImVyciIgaWQ9InVwZXJyIj48L2Rpdj4KICAgIDxidXR0b24gY2xhc3M9ImJ0biBw
+          IiBpZD0idXBnbyIgc3R5bGU9IndpZHRoOjEwMCU7bWFyZ2luLXRvcDo2cHgiPtix2YHYuSDYp9mE
+          2YXZhNmBPC9idXR0b24+CiAgIDwvZGl2PgogICA8YnV0dG9uIGNsYXNzPSJzdWJqIHV0aWwiIGlk
+          PSJteWxpc3QiPjxzcGFuIGNsYXNzPSJzaSI+JHtVSUNPLnVwfTwvc3Bhbj48c3BhbiBjbGFzcz0i
+          dHgiPjxzcGFuIGNsYXNzPSJ0Ij7ZhdmE2YHYp9iq2Yog2KfZhNmF2LHZgdmI2LnYqTxzbWFsbD7Y
+          rdin2YTYqSDZg9mEINmF2YTZgSDYsdmB2LnYqtmHINmI2LPYqNioINin2YTYsdmB2LYg2YTZiCDY
+          rdi12YQ8L3NtYWxsPjwvc3Bhbj48L3NwYW4+PC9idXR0b24+CiAgIDwvZGl2PmA7CiAgcHVzaEJh
+          Y2soKCk9PmhvbWVWaWV3KCkpOwogICQoJyNteWxpc3QnKS5vbmNsaWNrPW15VXBsb2Fkc1ZpZXc7
+          CiAgY29uc3QgZT0kKCcjdXBlcnInKSwgZ289JCgnI3VwZ28nKTsKICBnby5vbmNsaWNrPWFzeW5j
+          KCk9PnsKICAgIGUudGV4dENvbnRlbnQ9Jyc7CiAgICBjb25zdCBrPSQoJyN1cGsnKS52YWx1ZSwg
+          Zj0kKCcjdXBmJykuZmlsZXMmJiQoJyN1cGYnKS5maWxlc1swXTsKICAgIGlmKCFmKXsgZS50ZXh0
+          Q29udGVudD0n2KfYrtiq2KfYsSDZhdmE2YEgUERGINin2YTYo9mI2YQnOyByZXR1cm4gfQogICAg
+          aWYoIS9cXC5wZGYkL2kudGVzdChmLm5hbWUpKXsgZS50ZXh0Q29udGVudD0n2KfZhNmF2YTZgSDZ
+          hNin2LLZhSDZitmD2YjZhiBQREYnOyByZXR1cm4gfQogICAgaWYoZi5zaXplPjIwOTcxNTIwKXsg
+          ZS50ZXh0Q29udGVudD0n2KPZgti12Ykg2K3YrNmFINmi2aAg2YXZitis2KcnOyByZXR1cm4gfQog
+          ICAgZ28uZGlzYWJsZWQ9dHJ1ZTsgZ28udGV4dENvbnRlbnQ9J9is2KfYsdmNINin2YTYsdmB2Lni
+          gKYnOwogICAgY29uc3QgcGF0aD1gJHttZS5pZH0vJHtEYXRlLm5vdygpLnRvU3RyaW5nKDM2KX0k
+          e01hdGgucmFuZG9tKCkudG9TdHJpbmcoMzYpLnNsaWNlKDIsNil9LnBkZmA7CiAgICBjb25zdCB1
+          cD1hd2FpdCBzYi5zdG9yYWdlLmZyb20oJ3VwbG9hZHMnKS51cGxvYWQocGF0aCxmLHtjb250ZW50
+          VHlwZTonYXBwbGljYXRpb24vcGRmJ30pOwogICAgaWYodXAuZXJyb3IpeyBlLnRleHRDb250ZW50
+          PSfZgdi02YQg2KfZhNix2YHYuTogJyt1cC5lcnJvci5tZXNzYWdlOyBnby5kaXNhYmxlZD1mYWxz
+          ZTsgZ28udGV4dENvbnRlbnQ9J9ix2YHYuSDYp9mE2YXZhNmBJzsgcmV0dXJuIH0KICAgIGNvbnN0
+          IGlucz1hd2FpdCBzYi5mcm9tKCd1cGxvYWRzJykuaW5zZXJ0KHtzdWJqZWN0OmssdGl0bGU6Zi5u
+          YW1lLnJlcGxhY2UoL1xcLnBkZiQvaSwnJyksZmlsZV9uYW1lOmYubmFtZSxzdG9yYWdlX3BhdGg6
+          cGF0aCxzaXplX2J5dGVzOmYuc2l6ZX0pOwogICAgaWYoaW5zLmVycm9yKXsgdHJ5eyBhd2FpdCBz
+          Yi5zdG9yYWdlLmZyb20oJ3VwbG9hZHMnKS5yZW1vdmUoW3BhdGhdKSB9Y2F0Y2goeCl7fQogICAg
+          ICBjb25zdCBtPVN0cmluZyhpbnMuZXJyb3IubWVzc2FnZXx8JycpOwogICAgICBlLnRleHRDb250
+          ZW50PW0uaW5jbHVkZXMoJ0RBSUxZX0xJTUlUJyk/J9mI2LXZhNiqINin2YTYrdivOiDZoyDZhdmE
+          2YHYp9iqINmB2Yog2KfZhNmK2YjZhSc6bS5pbmNsdWRlcygnVE9PX0JJRycpPyfYp9mE2YXZhNmB
+          INij2YPYqNixINmF2YYg2aLZoCDZhdmK2KzYpyc6bS5pbmNsdWRlcygnTk9UX1BERicpPyfYp9mE
+          2YXZhNmBINmE2KfYstmFINmK2YPZiNmGIFBERic6J9iq2LnYsNixINin2YTYrdmB2LjYjCDYrdin
+          2YjZhCDYqtin2YbZiic7CiAgICAgIGdvLmRpc2FibGVkPWZhbHNlOyBnby50ZXh0Q29udGVudD0n
+          2LHZgdi5INin2YTZhdmE2YEnOyByZXR1cm4gfQogICAgZ28uZGlzYWJsZWQ9ZmFsc2U7IGdvLnRl
+          eHRDb250ZW50PSfYsdmB2Lkg2KfZhNmF2YTZgSc7ICQoJyN1cGYnKS52YWx1ZT0nJzsKICAgIHRv
+          YXN0KCfYqtmFINix2YHYuSDYp9mE2YXZhNmB2Iwg2YfZiti42YfYsSDYqNi52K8g2YXYsdin2KzY
+          udipINin2YTYpdiv2KfYsdipJyk7CiAgICBzZXRUaW1lb3V0KCgpPT5teVVwbG9hZHNWaWV3KCks
+          OTAwKTsKICB9Owp9CiIiIgphbmNob3IgPSAnLyogLS0tLS0tLS0tLSBzdHVkZW50IHVwbG9hZHMg
+          KHdhaXRpbmcgbGlzdCB1bnRpbCBhbiBhZG1pbiBhcHByb3ZlcykgLS0tLS0tLS0tLSAqLycKaWYg
+          cy5jb3VudChhbmNob3IpICE9IDE6IHJhaXNlIFN5c3RlbUV4aXQoJ0FOQ0hPUiBGQUlMIHVwbG9h
+          ZHMgY29tbWVudCcpCnMgPSBzLnJlcGxhY2UoYW5jaG9yLCBVUCArIGFuY2hvcikKCiMgNCkg2LLY
+          sdin2LEg2KfZhNix2YHYuSDZgdmKINin2YTZh9mK2K/YsSDYrNmG2Kgg2KfZhNis2LHYswpPTERU
+          T1AgPSAiIiIgIGNvbnN0IHRvcEJ0bnMgPSAnPGJ1dHRvbiBpZD0iYmVsbCIgYXJpYS1sYWJlbD0i
+          2KfZhNil2LTYudin2LHYp9iqIj4iIiIKTkVXVE9QID0gIiIiICBjb25zdCB0b3BCdG5zID0gJzxi
+          dXR0b24gaWQ9InVwbmV3IiBhcmlhLWxhYmVsPSLYp9ix2YHYuSDZhdmE2YEiIHRpdGxlPSLYp9ix
+          2YHYuSDZhdmE2YEiPicrVUlDTy51cCsnPC9idXR0b24+PGJ1dHRvbiBpZD0iYmVsbCIgYXJpYS1s
+          YWJlbD0i2KfZhNil2LTYudin2LHYp9iqIj4iIiIKaWYgcy5jb3VudChPTERUT1ApICE9IDE6IHJh
+          aXNlIFN5c3RlbUV4aXQoJ0FOQ0hPUiBGQUlMIHRvcEJ0bnMnKQpzID0gcy5yZXBsYWNlKE9MRFRP
+          UCwgTkVXVE9QKQoKIyA1KSDYqtmI2LXZitmEINin2YTYstix2KfYsQpPTERXID0gIiAgY29uc3Qg
+          c3VtYj0kKCcjc3VtYicpOyBpZihzdW1iKSBzdW1iLm9uY2xpY2s9c3VtbWFyaWVzVmlldztcbiIK
+          aWYgcy5jb3VudChPTERXKSAhPSAxOiByYWlzZSBTeXN0ZW1FeGl0KCdBTkNIT1IgRkFJTCB3aXJl
+          JykKcyA9IHMucmVwbGFjZShPTERXLCBPTERXICsgIiAgY29uc3QgdXBuPSQoJyN1cG5ldycpOyBp
+          Zih1cG4pIHVwbi5vbmNsaWNrPSgpPT51cGxvYWRWaWV3KCk7XG4iKQoKIyA2KSDZhti1INi12YHY
+          rdipINmF2YTZgdin2KrZiiDYp9mE2YXYsdmB2YjYudipCk9MRE4gPSAiJzxkaXYgY2xhc3M9XCJu
+          b3RpY2VcIj7ZhNiz2Ycg2YXYp9ix2YHYudiq2LQg2KPZiiDZhdmE2YEuINin2YHYqtitINij2Yog
+          2YXYp9iv2Kkg2YjZh9iq2YTYp9mC2Yog2LLYsdin2LEgwqvYp9ix2YHYuSDZhdmE2YEg2YTZhNmF
+          2KfYr9ipwrsuPC9kaXY+JyIKaWYgcy5jb3VudChPTEROKSAhPSAxOiByYWlzZSBTeXN0ZW1FeGl0
+          KCdBTkNIT1IgRkFJTCBlbXB0eSB0ZXh0JykKcyA9IHMucmVwbGFjZShPTEROLCAiJzxkaXYgY2xh
+          c3M9XCJub3RpY2VcIj7ZhNiz2Ycg2YXYp9ix2YHYudiq2LQg2KPZiiDZhdmE2YEuINmF2YYg2KfZ
+          hNi12YHYrdipINin2YTYsdim2YrYs9mK2Kkg2KfYtti62Lcg2LLYsdin2LEg2KfZhNix2YHYuSDY
+          p9mE2YTZiiDZgdmI2YIg2KzZhtioINin2YTYrNix2LPYjCDZiNin2K7Yqtin2LEg2KfZhNmF2KfY
+          r9ipINij2Ygg2KfZhNmC2LPZhS48L2Rpdj4nIikKCndyKCdhcHAuanMnLCBzKQoKIyA3KSDYs9iq
+          2KfZitmEINiy2LHYp9ixINin2YTZh9mK2K/YsQpDU1MgPSAiIiIKLyogPT09PT0g2LLYsdin2LEg
+          2LHZgdi5INmF2YTZgSDZgdmKINin2YTZh9mK2K/YsSA9PT09PSAqLwoudG9wICN1cG5ld3tkaXNw
+          bGF5OmZsZXg7YWxpZ24taXRlbXM6Y2VudGVyO2p1c3RpZnktY29udGVudDpjZW50ZXI7cGFkZGlu
+          Zzo2cHggOXB4fQoudG9wICN1cG5ldyBzdmd7d2lkdGg6MTlweDtoZWlnaHQ6MTlweDtkaXNwbGF5
+          OmJsb2NrfQoiIiIKd2l0aCBpby5vcGVuKCdzdHlsZS5jc3MnLCdhJyxlbmNvZGluZz0ndXRmLTgn
+          KSBhcyBmOiBmLndyaXRlKENTUykKCiMgOCkg2YbYs9iuINin2YTZg9in2LQKcmVwKCdpbmRleC5o
+          dG1sJywgJ2FwcC5qcz92PTU2JywgJ2FwcC5qcz92PTU3JykKcmVwKCdzdy5qcycsICJjb25zdCBD
+          PSdqYXdoYXItdjYwJzsiLCAiY29uc3QgQz0namF3aGFyLXY2MSc7IikKcmVwKCdzdy5qcycsICIn
+          c3R5bGUuY3NzP3Y9NTAnLCdhcHAuanM/dj01NiciLCAiJ3N0eWxlLmNzcz92PTUwJywnYXBwLmpz
+          P3Y9NTcnIikKcHJpbnQoJ3BhdGNoMyBhcHBsaWVkIG9rJykK
+          B64
+          python3 /tmp/patch3.py
+          git rm -q .github/workflows/upload-button-header.yml
+          git config user.name "github-actions"
+          git config user.email "actions@users.noreply.github.com"
+          git add -A
+          git commit -m "Move student upload to a header button with subject picker"
+          git push
