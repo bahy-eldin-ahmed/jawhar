@@ -142,7 +142,7 @@ function sumCard(){
 /* ---------- قسم «شرح بالفيديو»: دروس مكتبة المواد ---------- */
 const VIDURL='https://bahy-eldin-ahmed.github.io/law-course/';
 const VIDI='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="6" width="13" height="12" rx="2.5"/><path d="M15.5 11l6-3.5v9l-6-3.5z"/></svg>';
-const VIDFOOT='<div class="vfoot"><div class="vf1">فكرة وإشراف: بهي الدين | Bahy El Din</div><div class="vf2">شرح للمذاكرة والمراجعة بصوت وشرائح مولّدة بالذكاء الاصطناعي، اعتمادًا على كتاب الوجيز في التنفيذ الجبري. قد يتضمن أخطاء، ولا يغني عن الكتاب ومحاضراتك.</div></div>';
+const VIDFOOT='<div class="vfoot"><div class="vf1">فكرة وإشراف: بهي الدين | Bahy El Din</div><div class="vf2">شرح للمذاكرة والمراجعة بصوت وشرائح مولّدة بالذكاء الاصطناعي، اعتمادًا على الكتب المقررة لكل مادة. قد يتضمن أخطاء، ولا يغني عن الكتاب ومحاضراتك.</div></div>';
 let vids=null;
 const vprog=()=>{ try{ return JSON.parse(localStorage.getItem('jv_prog')||'{}')||{} }catch(e){ return {} } };
 const vsave=p=>{ try{ localStorage.setItem('jv_prog',JSON.stringify(p)) }catch(e){} };
