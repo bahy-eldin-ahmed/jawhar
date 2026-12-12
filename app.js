@@ -169,7 +169,7 @@ const vidIcon=s=>{ const id=String((s&&s.id)||''); if(id.indexOf('exec')>=0) ret
 const vidURL=v=>VIDURL+String((v&&v.file)||'').replace(/^\/+/,'');
 function vrowHTML(s,v,P){
   const p=P[v.id]||{}, pct=p.d?Math.min(100,Math.round(p.t/p.d*100)):0;
-  return `<div class="vrow" id="vr-${esc(v.id)}"><div class="vt"><div class="vtop"><span class="vn">${esc(v.label||'')}${p.done?' <span class="vdone">✓</span>':''}</span><span class="vm">${esc(v.pages||'')} · ${AR(v.minutes||0)} دقيقة</span></div><b>${esc(v.title||'')}</b><div class="vbar"><i style="width:${pct}%"></i></div>${(p.t>5&&!p.done)?`<div class="vstop">وقفت عند ${vfmt(p.t)}</div>`:''}</div><div class="vb"><button class="btn p" data-play="${esc(v.id)}">تشغيل</button><button class="btn s" data-vdl="${esc(v.id)}">تنزيل للمشاهدة بدون نت</button></div></div>`;
+  return `<div class="vrow" id="vr-${esc(v.id)}"><div class="vt"><div class="vtop"><span class="vn">${esc(v.label||'')}${p.done?' <span class="vdone">✓</span>':''}</span><span class="vm">${esc(v.pages||'')} · ${AR(v.minutes||0)} دقيقة</span></div><b>${esc(v.title||'')}</b><div class="vbar"><i style="width:${pct}%"></i></div>${(p.t>5&&!p.done)?`<div class="vstop">وقفت عند ${vfmt(p.t)}</div>`:''}</div><div class="vacts"><button class="btn p" data-play="${esc(v.id)}">تشغيل</button><button class="btn s" data-vdl="${esc(v.id)}">تنزيل للمشاهدة بدون نت</button></div></div>`;
 }
 function videosView(){
   const paint=()=>{
