@@ -1097,6 +1097,26 @@ async function adminView(){
   };
 }
 
+/* ---------- accepted-upload notice ---------- */
+async function checkUpNotices(){
+  if(!me||!me.id) return;
+  var rows=[];
+  try{ var r=await sb.from('uploads').select('id,title,subject,status').eq('user_id',me.id).eq('status','approved'); rows=r.data||[] }catch(e){ return }
+  if(!rows.length) return;
+  var seen={}; try{ seen=JSON.parse(localStorage.getItem('jw_upok')||'{}')||{} }catch(e){ seen={} }
+  var fresh=rows.filter(function(x){return !seen[x.id]});
+  if(!fresh.length) return;
+  var old=document.querySelector('#upok'); if(old) old.remove();
+  var box=document.createElement('div'); box.id='upok'; box.className='upok';
+  var tt=document.createElement('div'); tt.className='upok-t';
+  var b=document.createElement('b'); b.textContent='تم قبول الملف اللي أرسلته';
+  tt.appendChild(b);
+  fresh.forEach(function(x){ var s=document.createElement('small'); s.textContent=(x.title||'ملف')+(subjLabel(x.subject)?' · '+subjLabel(x.subject):''); tt.appendChild(s) });
+  var xb=document.createElement('button'); xb.className='upok-x'; xb.type='button'; xb.setAttribute('aria-label','إغلاق'); xb.textContent='✕';
+  xb.onclick=function(){ fresh.forEach(function(f){seen[f.id]=1}); try{localStorage.setItem('jw_upok',JSON.stringify(seen))}catch(e){}; box.remove() };
+  box.appendChild(tt); box.appendChild(xb); document.body.appendChild(box);
+}
+
 /* ---------- boot ---------- */
 async function boot(){
   let session=null;
@@ -1110,6 +1130,7 @@ async function boot(){
   me=p;
   if(navigator.onLine && !sessionStorage.getItem('touched')){ sessionStorage.setItem('touched','1'); try{ sb.rpc('touch').then(()=>{},()=>{}) }catch(e){} }
   await loadFiles(); homeView();
+  checkUpNotices();
 }
 if('serviceWorker' in navigator){
   const hadCtl=!!navigator.serviceWorker.controller; let rl=false;
