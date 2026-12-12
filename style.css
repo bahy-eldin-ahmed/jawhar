@@ -521,3 +521,8 @@ html[data-theme=dark] .soonbox{background:#16211f}
 /* ===== زرار رفع ملف في الهيدر ===== */
 .top #upnew{display:flex;align-items:center;justify-content:center;padding:6px 9px}
 .top #upnew svg{width:19px;height:19px;display:block}
+
+/* ===== صفوف المواد القابلة للفتح في «ملخصات أسيوط» ===== */
+.sumrow{margin:0 0 10px}
+.sumfiles{margin:0 0 12px}
+.sumfiles .file{margin:0 0 8px}

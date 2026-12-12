@@ -157,12 +157,18 @@ function summariesView(){
   app.innerHTML = head(SUMT)+`<div class="wrap subjwrap s-sum">
    <div class="shead"><span class="si">${SUMI}</span><div class="sht"><b>${SUMT}</b><small>${list.length?nFiles(list.length)+' · ':''}ملخصات مقسّمة على المواد الخمسة</small></div></div>
    <div class="notice small">ملخصات مجانية لوجه الله، أعدّها الزملاء للمراجعة، ولا تغني عن الكتاب الجامعي المقرر.</div>
-   ${SUMG.map(g=>{ const l=list.filter(f=>f.subject===g.k);
-     return `<div class="sumgrp"><div class="sechead"><h2>${esc(g.t)}</h2>${l.length?`<span class="secn">${nFiles(l.length)}</span>`:''}</div>
-      ${l.length?l.map(fileRowHTML).join(''):'<div class="soonbox">انتظرونا</div>'}</div>` }).join('')}
+   ${SUMG.map(g=>{ const l=list.filter(f=>f.subject===g.k), sk=g.k.replace(SUMK,'');
+     if(!l.length) return `<div class="subj soon s-${sk}"><span class="si">${SICO[sk]||''}</span><span class="tx"><span class="t">${esc(g.t)}</span><small>ملخصات المادة دي</small></span><span class="c">انتظرونا</span></div>`;
+     return `<button class="subj s-${sk} sumrow" data-g="${sk}" aria-expanded="false"><span class="si">${SICO[sk]||''}</span><span class="tx"><span class="t">${esc(g.t)}<small>اضغط لعرض الملفات</small></span></span><span class="c">${nFiles(l.length)}</span></button>
+      <div class="sumfiles" id="sf-${sk}" hidden>${l.map(fileRowHTML).join('')}</div>` }).join('')}
    </div>`;
   pushBack(()=>homeView());
   wireFileRows(app,list);
+  app.querySelectorAll('.sumrow').forEach(b=>b.onclick=()=>{
+    const box=document.getElementById('sf-'+b.dataset.g); if(!box) return;
+    const open=box.hidden; box.hidden=!open; b.setAttribute('aria-expanded',open?'true':'false');
+    const sm=b.querySelector('.t small'); if(sm) sm.textContent=open?'اضغط لطوي الملفات':'اضغط لعرض الملفات';
+  });
 }
 
 /* ---------- home ---------- */
