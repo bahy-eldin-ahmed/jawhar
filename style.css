@@ -562,3 +562,15 @@ html[data-theme=dark] .subjwrap.s-vid .shead{background:linear-gradient(135deg,#
 .vfoot{margin-top:16px;padding-top:12px;border-top:1px solid var(--line);text-align:right}
 .vfoot .vf1{font-weight:700;color:var(--navy);margin-bottom:6px}
 .vfoot .vf2{font-size:12.5px;color:var(--mut);line-height:1.8}
+
+/* فيديوهات: منع التجاوز الأفقي على الموبايل */
+.vrow .vb{min-width:0}
+@media (max-width:560px){
+  .vrow{flex-direction:column;align-items:stretch}
+  .vrow .vt{min-width:0;width:100%}
+  .vrow .vb{width:100%;flex:1 1 auto;min-width:0;flex-wrap:wrap}
+  .vrow .vb .btn{flex:1 1 45%;min-width:0;white-space:normal;padding:10px 8px}
+  .vctl{gap:6px}
+  .vsp{margin-inline-start:0;flex-wrap:wrap;gap:4px}
+  .vnow,.vmeta,.vrow .vt b,.vstop{overflow-wrap:anywhere}
+}
