@@ -301,7 +301,7 @@ textarea:focus{outline:0;border-color:var(--blue);box-shadow:0 0 0 3px rgba(18,1
 .subj .tx{flex:1;min-width:0;display:block}
 .subj .t{display:block;color:var(--scd);font-size:16.5px;font-weight:800;line-height:1.45}
 .subj .t small{color:var(--mut);font-size:12.5px;font-weight:600;line-height:1.5;margin-top:2px}
-.subj .c{flex:none;background:var(--sct);color:var(--scd);border-radius:999px;padding:4px 11px;font-size:12.5px;font-weight:800;white-space:nowrap;line-height:1.6}
+.subj .c{flex:none;background:var(--sct);color:var(--scd);border-radius:999px;padding:4px 11px;font-size:15px;font-weight:800;white-space:nowrap;line-height:1.6}
 .subj::after{color:var(--sc)}
 .subj.soon .si{opacity:.7}
 .subj.util{--sc:#6f8580;--sct:#eef2f0;--scd:var(--navy);--scg:#f4f6f5;border-right-width:4px}
