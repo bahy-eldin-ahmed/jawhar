@@ -1,0 +1,38 @@
+name: polish-summaries
+on:
+  push:
+    paths:
+      - '.github/workflows/summaries-polish.yml'
+permissions:
+  contents: write
+jobs:
+  go:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply polish and push
+        run: |
+          base64 -d > /tmp/patch2.py <<'B64'
+          IyAtKi0gY29kaW5nOiB1dGYtOCAtKi0KaW1wb3J0IGlvCgpkZWYgcmVwKHBhdGgsIG9sZCwgbmV3
+          LCBjb3VudD0xKToKICAgIHAgPSBpby5vcGVuKHBhdGgsIGVuY29kaW5nPSd1dGYtOCcpLnJlYWQo
+          KQogICAgZ290ID0gcC5jb3VudChvbGQpCiAgICBpZiBnb3QgIT0gY291bnQ6CiAgICAgICAgcmFp
+          c2UgU3lzdGVtRXhpdCgnQU5DSE9SIEZBSUwgJXM6IGZvdW5kICVkICh3YW50ICVkKTogJXInICUg
+          KHBhdGgsIGdvdCwgY291bnQsIG9sZFs6OTBdKSkKICAgIGlvLm9wZW4ocGF0aCwgJ3cnLCBlbmNv
+          ZGluZz0ndXRmLTgnKS53cml0ZShwLnJlcGxhY2Uob2xkLCBuZXcsIGNvdW50KSkKCnJlcCgnYXBw
+          LmpzJywKICAgICc8c21hbGw+JHtuRmlsZXMobGlzdC5sZW5ndGgpfSDCtyDZhdmE2K7Ytdin2Kog
+          2YXZgtiz2ZHZhdipINi52YTZiSDYp9mE2YXZiNin2K8g2KfZhNiu2YXYs9ipPC9zbWFsbD4nLAog
+          ICAgJzxzbWFsbD4ke2xpc3QubGVuZ3RoP25GaWxlcyhsaXN0Lmxlbmd0aCkrXCcgwrcgXCc6XCdc
+          J33ZhdmE2K7Ytdin2Kog2YXZgtiz2ZHZhdipINi52YTZiSDYp9mE2YXZiNin2K8g2KfZhNiu2YXY
+          s9ipPC9zbWFsbD4nKQoKcmVwKCdpbmRleC5odG1sJywgJ2FwcC5qcz92PTU1JywgJ2FwcC5qcz92
+          PTU2JykKcmVwKCdzdy5qcycsICJjb25zdCBDPSdqYXdoYXItdjU5JzsiLCAiY29uc3QgQz0namF3
+          aGFyLXY2MCc7IikKcmVwKCdzdy5qcycsICInc3R5bGUuY3NzP3Y9NTAnLCdhcHAuanM/dj01NSci
+          LCAiJ3N0eWxlLmNzcz92PTUwJywnYXBwLmpzP3Y9NTYnIikKcHJpbnQoJ3BhdGNoMiBhcHBsaWVk
+          IG9rJykK
+          B64
+          python3 /tmp/patch2.py
+          git rm -q .github/workflows/summaries-polish.yml
+          git config user.name "github-actions"
+          git config user.email "actions@users.noreply.github.com"
+          git add -A
+          git commit -m "Summaries section: cleaner empty subtitle"
+          git push
