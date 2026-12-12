@@ -517,3 +517,7 @@ html[data-theme=dark] .subjwrap.s-sum .shead{background:linear-gradient(135deg,#
 .sumgrp:first-of-type .sechead{margin-top:6px}
 .soonbox{display:flex;align-items:center;justify-content:center;background:var(--card);border:1px dashed var(--line);border-radius:14px;padding:15px;margin:0 0 10px;color:var(--mut);font-weight:700;font-size:14.5px}
 html[data-theme=dark] .soonbox{background:#16211f}
+
+/* ===== زرار رفع ملف في الهيدر ===== */
+.top #upnew{display:flex;align-items:center;justify-content:center;padding:6px 9px}
+.top #upnew svg{width:19px;height:19px;display:block}

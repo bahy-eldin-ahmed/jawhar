@@ -202,7 +202,7 @@ function discCard(){ return `<section class="disc" aria-label="تنبيه">
    <p class="disc-ok">باستخدامك التطبيق فأنت موافق على ما سبق.</p>
   </section>` }
 function homeView(){
-  const topBtns = '<button id="bell" aria-label="الإشعارات">🔔<span class="bdg" id="bdg"></span></button>'+(me.is_admin?'<button id="adm">الإدارة</button>':'')+'<button id="out">خروج</button>';
+  const topBtns = '<button id="upnew" aria-label="ارفع ملف" title="ارفع ملف">'+UICO.up+'</button><button id="bell" aria-label="الإشعارات">🔔<span class="bdg" id="bdg"></span></button>'+(me.is_admin?'<button id="adm">الإدارة</button>':'')+'<button id="out">خروج</button>';
   app.innerHTML = head('جوهر', topBtns)+`<div class="wrap">
    ${(()=>{const l=lsget(lastKey(),null); if(!l||!files.find(x=>x.id===l.fid))return ''; const p=lsget(posKey(l.fid),1); return `<button class="subj cont" id="cont"><span class="si">${UICO.play}</span><span class="tx"><span class="t">متابعة القراءة<small>${esc(l.sname)} - ${esc(l.title)}${p>1?' (صفحة '+p+')':''}</small></span></button>`})()}
    <button class="subj ask" id="askb"><span class="si">${UICO.search}</span><span class="tx"><span class="t">اسأل جوهر<small>اكتب أي سؤال وهجيب لك الجواب من كتب المواد، مع اسم الملف ورقم الصفحة</small></span></button>
@@ -224,6 +224,7 @@ function homeView(){
    ${discCard()}</div>`;
   app.querySelectorAll('.subj[data-k]').forEach(b=>b.onclick=()=>subjectView(b.dataset.k));
   const sumb=$('#sumb'); if(sumb) sumb.onclick=summariesView;
+  const upn=$('#upnew'); if(upn) upn.onclick=()=>uploadView();
   $('#out').onclick=async()=>{try{await sb.auth.signOut()}catch(e){} localStorage.removeItem('jw_me');me=null;authView()};
   $('#askb').onclick=()=>askHome();
   $('#dlb').onclick=downloadsView;
@@ -260,7 +261,6 @@ function subjectView(k){
    <div class="sechead"><h2>الملفات</h2><span class="secn">${nFiles(list.length)}</span></div>
    ${list.map(f=>`<div class="file"><div class="n">${esc(f.title)}${f.uploaded_by?`<small>مرفوع بواسطة @${esc(f.uploaded_by)}</small>`:''}</div>
      <button class="btn p" data-r="${f.id}">قراءة</button><button class="btn s" data-d="${f.id}">تنزيل</button><div class="dv"><button class="btn" data-sv="${f.id}">حفظ على الجهاز</button><button class="btn" data-ob="${f.id}">فتح في المتصفح</button></div></div>`).join('')||'<div class="notice">لا توجد ملفات في هذه المادة بعد، ستُضاف قريبًا إن شاء الله.</div>'}
-   <div class="upcard"><span class="uci">${UICO.up}</span><div class="n"><b>ارفع ملف للمادة</b><small>PDF فقط، أقصى ٢٠ ميجا، و٣ ملفات في اليوم. الملف مايظهرش للطلبة غير بعد مراجعة الإدارة.</small></div><button class="btn p" id="upbtn">اختر ملف PDF</button><input type="file" id="upin" accept="application/pdf,.pdf" hidden><div class="err" id="uperr"></div></div>
    </div>
    <div class="vpane" id="vp-exams" hidden>
    <div class="sechead" id="testhead"><h2>اختبر نفسك</h2><span class="secn">${esc(s.t)}</span></div>
@@ -270,24 +270,6 @@ function subjectView(k){
    </div>`;
   pushBack(()=>homeView());
   $('#asksub').onclick=()=>askHome(k);
-  (()=>{ const upb=$('#upbtn'), upi=$('#upin'), upe=$('#uperr'); if(!upb||!upi) return;
-    upb.onclick=()=>upi.click();
-    upi.onchange=async()=>{ upe.textContent=''; const f=upi.files&&upi.files[0]; if(!f) return;
-      if(!/\.pdf$/i.test(f.name)){ upe.textContent='الملف لازم يكون PDF'; upi.value=''; return }
-      if(f.size>20971520){ upe.textContent='أقصى حجم ٢٠ ميجا'; upi.value=''; return }
-      upb.disabled=true; upb.textContent='جارٍ الرفع…';
-      const path=`${me.id}/${Date.now().toString(36)}${Math.random().toString(36).slice(2,6)}.pdf`;
-      const up=await sb.storage.from('uploads').upload(path,f,{contentType:'application/pdf'});
-      if(up.error){ upe.textContent='فشل الرفع: '+up.error.message; upb.disabled=false; upb.textContent='اختر ملف PDF'; upi.value=''; return }
-      const ins=await sb.from('uploads').insert({subject:k,title:f.name.replace(/\.pdf$/i,''),file_name:f.name,storage_path:path,size_bytes:f.size});
-      if(ins.error){ try{ await sb.storage.from('uploads').remove([path]) }catch(e){}
-        const m=String(ins.error.message||'');
-        upe.textContent=m.includes('DAILY_LIMIT')?'وصلت الحد: ٣ ملفات في اليوم':m.includes('TOO_BIG')?'الملف أكبر من ٢٠ ميجا':m.includes('NOT_PDF')?'الملف لازم يكون PDF':'تعذر الحفظ، حاول تاني';
-        upb.disabled=false; upb.textContent='اختر ملف PDF'; upi.value=''; return }
-      upb.disabled=false; upb.textContent='اختر ملف PDF'; upi.value='';
-      toast('تم رفع الملف، هيظهر بعد مراجعة الإدارة');
-    };
-  })();
   const vtabs=app.querySelectorAll('[data-vt]');
   const showTab=n=>{ vtabs.forEach(b=>{const on=b.dataset.vt===n; b.classList.toggle('on',on); b.setAttribute('aria-selected',on?'true':'false')});
     const pf=$('#vp-files'), pe=$('#vp-exams'); if(pf)pf.hidden=n!=='files'; if(pe)pe.hidden=n!=='exams';
@@ -304,6 +286,45 @@ function subjectView(k){
   dlIds().then(ids=>app.querySelectorAll('[data-d]').forEach(b=>{ if(ids.has(b.dataset.d)){b.textContent='✓ محمّل';b.disabled=true} }));
 }
 
+/* ---------- رفع ملف من زرار الهيدر ---------- */
+function uploadTargets(){ return SUBJECTS.map(s=>({k:s.k,t:s.t})).concat(SUMG.map(g=>({k:g.k,t:SUMT+' · '+g.t}))) }
+function uploadView(){
+  const opts=uploadTargets();
+  app.innerHTML = head('ارفع ملف')+`<div class="wrap">
+   <div class="notice small">اختار المادة أو القسم اللي الملف يتبعه. PDF فقط، أقصى ٢٠ ميجا، و٣ ملفات في اليوم. الملف مايظهرش لباقي الطلبة غير بعد مراجعة الإدارة.</div>
+   <div class="card">
+    <label>المادة أو القسم</label>
+    <select id="upk">${opts.map(o=>`<option value="${o.k}">${esc(o.t)}</option>`).join('')}</select>
+    <label>الملف (PDF)</label>
+    <input id="upf" type="file" accept="application/pdf,.pdf">
+    <div class="err" id="uperr"></div>
+    <button class="btn p" id="upgo" style="width:100%;margin-top:6px">رفع الملف</button>
+   </div>
+   <button class="subj util" id="mylist"><span class="si">${UICO.up}</span><span class="tx"><span class="t">ملفاتي المرفوعة<small>حالة كل ملف رفعته وسبب الرفض لو حصل</small></span></span></button>
+   </div>`;
+  pushBack(()=>homeView());
+  $('#mylist').onclick=myUploadsView;
+  const e=$('#uperr'), go=$('#upgo');
+  go.onclick=async()=>{
+    e.textContent='';
+    const k=$('#upk').value, f=$('#upf').files&&$('#upf').files[0];
+    if(!f){ e.textContent='اختار ملف PDF الأول'; return }
+    if(!/\.pdf$/i.test(f.name)){ e.textContent='الملف لازم يكون PDF'; return }
+    if(f.size>20971520){ e.textContent='أقصى حجم ٢٠ ميجا'; return }
+    go.disabled=true; go.textContent='جارٍ الرفع…';
+    const path=`${me.id}/${Date.now().toString(36)}${Math.random().toString(36).slice(2,6)}.pdf`;
+    const up=await sb.storage.from('uploads').upload(path,f,{contentType:'application/pdf'});
+    if(up.error){ e.textContent='فشل الرفع: '+up.error.message; go.disabled=false; go.textContent='رفع الملف'; return }
+    const ins=await sb.from('uploads').insert({subject:k,title:f.name.replace(/\.pdf$/i,''),file_name:f.name,storage_path:path,size_bytes:f.size});
+    if(ins.error){ try{ await sb.storage.from('uploads').remove([path]) }catch(x){}
+      const m=String(ins.error.message||'');
+      e.textContent=m.includes('DAILY_LIMIT')?'وصلت الحد: ٣ ملفات في اليوم':m.includes('TOO_BIG')?'الملف أكبر من ٢٠ ميجا':m.includes('NOT_PDF')?'الملف لازم يكون PDF':'تعذر الحفظ، حاول تاني';
+      go.disabled=false; go.textContent='رفع الملف'; return }
+    go.disabled=false; go.textContent='رفع الملف'; $('#upf').value='';
+    toast('تم رفع الملف، هيظهر بعد مراجعة الإدارة');
+    setTimeout(()=>myUploadsView(),900);
+  };
+}
 /* ---------- student uploads (waiting list until an admin approves) ---------- */
 async function myUploadsView(){
   app.innerHTML=head('ملفاتي المرفوعة')+'<div class="wrap"><div class="vload" style="color:var(--mut)">جارٍ التحميل…</div></div>';
@@ -314,7 +335,7 @@ async function myUploadsView(){
   const st=x=>x.status==='approved'?'<span class="st ok">منشور</span>':x.status==='rejected'?'<span class="st no">مرفوض</span>':'<span class="st wait">قيد المراجعة</span>';
   const dt=x=>{ try{ return new Date(x).toLocaleDateString('ar-EG',{day:'numeric',month:'short'}) }catch(e){ return '' } };
   $('.wrap').innerHTML=`<div class="notice small">أقصى ٣ ملفات في اليوم، PDF وبحد ٢٠ ميجا. الملف مايظهرش لباقي الطلبة غير بعد موافقة الإدارة، وهنا بتشوف حالته وسبب الرفض لو حصل.</div>
-   ${rows.length?rows.map(x=>`<div class="file up"><div class="n"><b>${esc(x.title||x.file_name)}</b><small>${esc(subjName(x.subject))} · ${fmtSize(x.size_bytes)} · ${dt(x.created_at)}</small>${x.status==='rejected'&&x.reject_reason?`<small class="rj">سبب الرفض: ${esc(x.reject_reason)}</small>`:''}</div>${st(x)}</div>`).join(''):'<div class="notice">لسه مارفعتش أي ملف. افتح أي مادة وهتلاقي زرار «ارفع ملف للمادة».</div>'}`;
+   ${rows.length?rows.map(x=>`<div class="file up"><div class="n"><b>${esc(x.title||x.file_name)}</b><small>${esc(subjName(x.subject))} · ${fmtSize(x.size_bytes)} · ${dt(x.created_at)}</small>${x.status==='rejected'&&x.reject_reason?`<small class="rj">سبب الرفض: ${esc(x.reject_reason)}</small>`:''}</div>${st(x)}</div>`).join(''):'<div class="notice">لسه مارفعتش أي ملف. من الصفحة الرئيسية اضغط زرار الرفع اللي فوق جنب الجرس، واختار المادة أو القسم.</div>'}`;
 }
 async function adminUploads(){
   const w=$('#adup'); if(!w) return; w.innerHTML='<div class="ad-load">…</div>';
