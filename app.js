@@ -139,6 +139,113 @@ function sumCard(){
   const n=files.filter(f=>isSumKey(f.subject)).length;
   return `<button class="subj s-sum" id="sumb"><span class="si">${SUMI}</span><span class="tx"><span class="t">${SUMT}<small>ملخصات المواد الخمسة، كل مادة في مجموعة لوحدها</small></span></span><span class="c">${n?nFiles(n):'انتظرونا'}</span></button>`;
 }
+/* ---------- قسم «شرح بالفيديو»: دروس مكتبة المواد ---------- */
+const VIDURL='https://bahy-eldin-ahmed.github.io/law-course/';
+const VIDI='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="6" width="13" height="12" rx="2.5"/><path d="M15.5 11l6-3.5v9l-6-3.5z"/></svg>';
+const VIDFOOT='<div class="vfoot"><div class="vf1">فكرة وإشراف: بهي الدين | Bahy El Din</div><div class="vf2">شرح للمذاكرة والمراجعة بصوت وشرائح مولّدة بالذكاء الاصطناعي، اعتمادًا على كتاب الوجيز في التنفيذ الجبري. قد يتضمن أخطاء، ولا يغني عن الكتاب ومحاضراتك.</div></div>';
+let vids=null;
+const vprog=()=>{ try{ return JSON.parse(localStorage.getItem('jv_prog')||'{}')||{} }catch(e){ return {} } };
+const vsave=p=>{ try{ localStorage.setItem('jv_prog',JSON.stringify(p)) }catch(e){} };
+const vlast=id=>{ try{ return parseInt(localStorage.getItem('jv_last_'+id)||'0',10)||0 }catch(e){ return 0 } };
+const vsetlast=(id,i)=>{ try{ localStorage.setItem('jv_last_'+id,String(i)) }catch(e){} };
+const vfmt=s=>{ s=Math.max(0,Math.floor(s||0)); const m=Math.floor(s/60), r=s%60; return AR(m)+':'+AR((r<10?'0':'')+r) };
+function vidTotal(){ return vids? vids.reduce((a,s)=>a+((s.videos||[]).length),0):0 }
+function vidCard(){
+  const n=vidTotal();
+  return `<button class="subj s-vid" id="vidb"><span class="si">${VIDI}</span><span class="tx"><span class="t">شرح بالفيديو<small>دروس مصوّرة للمواد، تتشغّل جوه جوهر من غير تنزيل</small></span></span><span class="c" id="vidc">${n?nFiles(n):'…'}</span></button>`;
+}
+async function loadVids(){
+  try{
+    const r=await fetch(VIDURL+'data.json',{cache:'no-store'});
+    if(!r.ok) throw new Error('x');
+    const d=await r.json();
+    vids=Array.isArray(d.subjects)?d.subjects.filter(s=>s&&s.videos&&s.videos.length):[];
+  }catch(e){ vids=[]; }
+  const c=document.getElementById('vidc');
+  if(c){ const n=vidTotal(); c.textContent=n?nFiles(n):'انتظروا' }
+  return vids;
+}
+const vidIcon=s=>{ const id=String((s&&s.id)||''); if(id.indexOf('exec')>=0) return SICO.tanfidh||''; if(id.indexOf('mawar')>=0||id.indexOf('mirath')>=0) return SICO.mirath||''; if(id.indexOf('contract')>=0) return SICO.contracts||''; if(id.indexOf('commerc')>=0) return SICO.commercial||''; if(id.indexOf('muqar')>=0) return SICO.muqaran||''; return '' };
+const vidURL=v=>VIDURL+String((v&&v.file)||'').replace(/^\/+/,'');
+function vrowHTML(s,v,P){
+  const p=P[v.id]||{}, pct=p.d?Math.min(100,Math.round(p.t/p.d*100)):0;
+  return `<div class="vrow" id="vr-${esc(v.id)}"><div class="vt"><div class="vtop"><span class="vn">${esc(v.label||'')}${p.done?' <span class="vdone">✓</span>':''}</span><span class="vm">${esc(v.pages||'')} · ${AR(v.minutes||0)} دقيقة</span></div><b>${esc(v.title||'')}</b><div class="vbar"><i style="width:${pct}%"></i></div>${(p.t>5&&!p.done)?`<div class="vstop">وقفت عند ${vfmt(p.t)}</div>`:''}</div><div class="vb"><button class="btn p" data-play="${esc(v.id)}">تشغيل</button><button class="btn s" data-vdl="${esc(v.id)}">تنزيل للمشاهدة بدون نت</button></div></div>`;
+}
+function videosView(){
+  const paint=()=>{
+    const list=vids||[];
+    if(!list.length){
+      app.innerHTML=head('شرح بالفيديو')+'<div class="wrap"><div class="notice">تعذر تحميل قايمة الفيديوهات دلوقتي. اتأكد من الاتصال وجرّب تاني.</div></div>';
+      pushBack(homeView); return;
+    }
+    const P=vprog(); let rb='';
+    for(const s of list){ const i=vlast(s.id), x=(s.videos||[])[i], p=x&&P[x.id];
+      if(p&&p.t>10&&!p.done&&(!p.d||p.t<p.d-5)){ rb=`<div class="vresume">وصلت لـ <b>${esc(x.label||'')}</b> ووقفت عند ${vfmt(p.t)} <button class="btn p" data-cont="${esc(s.id)}">▶ كمّل من هناك</button></div>`; break } }
+    app.innerHTML=head('شرح بالفيديو')+`<div class="wrap subjwrap s-vid">
+      <div class="shead"><span class="si">${VIDI}</span><div class="sht"><b>شرح بالفيديو</b><small>${nFiles(vidTotal())} · دروس مصوّرة للمواد</small></div></div>
+      <div class="notice small">الدروس من مكتبة المواد، وتشتغل هنا مباشرة، وكل درس ليه تنزيل يتشاف بدون نت.</div>
+      ${rb}
+      ${list.map(s=>{ const sid=esc(s.id), n=(s.videos||[]).length;
+        return `<button class="subj sumrow" data-g="${sid}" aria-expanded="false"><span class="si">${vidIcon(s)}</span><span class="tx"><span class="t">${esc(s.name||'')}<small>اضغط لعرض الدروس</small></span></span><span class="c">${nFiles(n)}</span></button>
+        <div class="sumfiles" id="sf-${sid}" hidden>${s.source?`<div class="vsrc">المصدر: ${esc(s.source)}</div>`:''}${(s.videos||[]).map(v=>vrowHTML(s,v,P)).join('')}</div>`; }).join('')}
+      ${VIDFOOT}
+      </div>`;
+    pushBack(homeView);
+    app.querySelectorAll('.sumrow').forEach(b=>b.onclick=()=>{
+      const box=document.getElementById('sf-'+b.dataset.g); if(!box) return;
+      const open=box.hidden; box.hidden=!open; b.setAttribute('aria-expanded',open?'true':'false');
+      const sm=b.querySelector('.t small'); if(sm) sm.textContent=open?'اضغط لطوي الدروس':'اضغط لعرض الدروس';
+    });
+    const find=id=>{ for(const s of list){ const i=(s.videos||[]).findIndex(x=>x.id===id); if(i>=0) return {s:s,i:i,v:s.videos[i]} } return null };
+    const closeAll=()=>{ app.querySelectorAll('.vbox').forEach(b=>b.remove()); app.querySelectorAll('[data-play]').forEach(b=>b.textContent='تشغيل') };
+    const refreshRows=(s)=>{ const P2=vprog(); (s.videos||[]).forEach(v=>{ const row=document.getElementById('vr-'+v.id); if(!row) return; const p=P2[v.id]||{}; const bar=row.querySelector('.vbar i'); if(bar) bar.style.width=(p.d?Math.min(100,Math.round(p.t/p.d*100)):0)+'%'; if(p.done&&!row.querySelector('.vdone')){ const vn=row.querySelector('.vn'); if(vn) vn.insertAdjacentHTML('beforeend',' <span class="vdone">✓</span>') } }) };
+    const playAt=(s,i,auto)=>{
+      const v=(s.videos||[])[i]; if(!v) return;
+      const grp=document.getElementById('sf-'+s.id);
+      if(grp&&grp.hidden){ grp.hidden=false; const hb=app.querySelector('.sumrow[data-g="'+s.id+'"]'); if(hb){ hb.setAttribute('aria-expanded','true'); const sm=hb.querySelector('.t small'); if(sm) sm.textContent='اضغط لطوي الدروس' } }
+      const row=document.getElementById('vr-'+v.id); if(!row) return;
+      const had=row.querySelector('.vbox');
+      closeAll();
+      if(had&&!auto) return;
+      vsetlast(s.id,i);
+      const box=document.createElement('div'); box.className='vbox';
+      box.innerHTML='<video controls playsinline preload="metadata"></video><div class="verr" hidden>تعذّر تشغيل الفيديو. تأكد من اتصال الإنترنت وحاول مرة أخرى.</div><div class="vctl"><button class="btn s" data-nav="prev">السابق</button><button class="btn s" data-nav="next">التالي</button><span class="vsp"><button data-s="1">١×</button><button data-s="1.25">١٫٢٥×</button><button data-s="1.5">١٫٥×</button><button data-s="2">٢×</button></span></div><div class="vnow">'+esc(v.label||'')+': '+esc(v.title||'')+'</div><div class="vmeta">'+esc(v.pages||'')+' · '+AR(v.minutes||0)+' دقيقة</div>';
+      row.appendChild(box);
+      const pb=row.querySelector('[data-play]'); if(pb) pb.textContent='إغلاق';
+      const el=box.querySelector('video');
+      el.src=vidURL(v);
+      const p=vprog()[v.id];
+      el.onloadedmetadata=()=>{ if(p&&p.t&&!p.done&&p.t<el.duration-5) el.currentTime=p.t };
+      el.onerror=()=>{ const e=box.querySelector('.verr'); if(e) e.hidden=false };
+      let last=0;
+      el.ontimeupdate=()=>{ const now=Date.now(); if(now-last<3000) return; last=now; const q=vprog(); q[v.id]=q[v.id]||{}; q[v.id].t=el.currentTime; q[v.id].d=el.duration; vsave(q) };
+      el.onended=()=>{ const q=vprog(); q[v.id]={t:0,d:el.duration,done:true}; vsave(q);
+        if(i<(s.videos||[]).length-1) playAt(s,i+1,true); else { closeAll(); refreshRows(s) } };
+      box.querySelectorAll('[data-nav]').forEach(nb=>nb.onclick=()=>{ const d=nb.dataset.nav==='next'?1:-1; const j=i+d; if(j>=0&&j<(s.videos||[]).length) playAt(s,j,true) });
+      box.querySelectorAll('.vsp button').forEach(sb=>sb.onclick=()=>{ el.playbackRate=parseFloat(sb.dataset.s); box.querySelectorAll('.vsp button').forEach(c=>c.classList.toggle('on',c===sb)) });
+      el.play().catch(()=>{});
+      if(auto){ try{ el.scrollIntoView({block:'center',behavior:'smooth'}) }catch(e){} }
+    };
+    app.querySelectorAll('[data-play]').forEach(b=>b.onclick=()=>{ const p=find(b.dataset.play); if(!p) return; const row=document.getElementById('vr-'+p.v.id); if(row&&row.querySelector('.vbox')){ closeAll(); return } playAt(p.s,p.i,false) });
+    app.querySelectorAll('[data-cont]').forEach(b=>b.onclick=()=>{ const s=list.find(x=>x.id===b.dataset.cont); if(!s) return; playAt(s,vlast(s.id),true) });
+    app.querySelectorAll('[data-vdl]').forEach(b=>b.onclick=async()=>{
+      const p=find(b.dataset.vdl); if(!p) return;
+      const t0=b.textContent; b.disabled=true; b.textContent='جارٍ التنزيل…';
+      try{
+        const r=await fetch(vidURL(p.v)); if(!r.ok) throw new Error('x');
+        const bl=await r.blob();
+        const a=document.createElement('a');
+        a.href=URL.createObjectURL(bl); a.download=String(p.v.file||p.v.id).split('/').pop();
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(()=>URL.revokeObjectURL(a.href),6000);
+        toast('تم تنزيل الفيديو، تقدر تتفرج عليه بدون نت');
+      }catch(e){ toast('تعذر تنزيل الفيديو') }
+      b.disabled=false; b.textContent=t0;
+    });
+  };
+  if(vids===null){ app.innerHTML=head('شرح بالفيديو')+'<div class="wrap"><div class="vload">جارٍ التحميل…</div></div>'; pushBack(homeView); loadVids().then(paint); }
+  else paint();
+}
 function fileRowHTML(f){
   return `<div class="file"><div class="n">${esc(f.title)}${f.uploaded_by?`<small>مرفوع بواسطة @${esc(f.uploaded_by)}</small>`:''}</div>
      <button class="btn p" data-r="${f.id}">قراءة</button><button class="btn s" data-d="${f.id}">تنزيل</button><div class="dv"><button class="btn" data-sv="${f.id}">حفظ على الجهاز</button><button class="btn" data-ob="${f.id}">فتح في المتصفح</button></div></div>`;
@@ -216,6 +323,7 @@ function homeView(){
    <input type="search" id="srch" class="srch" placeholder="ابحث عن ملف أو مادة…">
    <div id="sres"></div>
    ${sumCard()}
+   ${vidCard()}
    <div class="sechead"><h2>المواد</h2><span class="secn">${AR(SUBJECTS.length)} مواد · ${nFiles(files.filter(f=>!isSumKey(f.subject)).length)}</span></div>
    ${SUBJECTS.map(subjCard).join('')}
    <div class="sechead"><h2>حسابك</h2></div>
@@ -230,6 +338,7 @@ function homeView(){
    ${discCard()}</div>`;
   app.querySelectorAll('.subj[data-k]').forEach(b=>b.onclick=()=>subjectView(b.dataset.k));
   const sumb=$('#sumb'); if(sumb) sumb.onclick=summariesView;
+  const vidb=$('#vidb'); if(vidb) vidb.onclick=videosView;
   const upn=$('#upnew'); if(upn) upn.onclick=()=>uploadView();
   $('#out').onclick=async()=>{try{await sb.auth.signOut()}catch(e){} localStorage.removeItem('jw_me');me=null;authView()};
   $('#askb').onclick=()=>askHome();
@@ -1131,6 +1240,7 @@ async function boot(){
   if(navigator.onLine && !sessionStorage.getItem('touched')){ sessionStorage.setItem('touched','1'); try{ sb.rpc('touch').then(()=>{},()=>{}) }catch(e){} }
   await loadFiles(); homeView();
   checkUpNotices();
+  loadVids();
 }
 if('serviceWorker' in navigator){
   const hadCtl=!!navigator.serviceWorker.controller; let rl=false;
