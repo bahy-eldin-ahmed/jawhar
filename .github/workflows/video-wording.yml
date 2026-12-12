@@ -1,0 +1,63 @@
+name: video-wording
+on:
+  push:
+    paths:
+      - '.github/workflows/video-wording.yml'
+permissions:
+  contents: write
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: apply
+        env:
+          REPO_DIR: ${{ github.workspace }}
+        run: |
+          base64 -d > /tmp/p.py <<'B64'
+          aW1wb3J0IGlvLG9zCm9zLmNoZGlyKG9zLmVudmlyb24uZ2V0KCdSRVBPX0RJ
+          UicsJy90bXAvYnVpbGQ0JykpCmRlZiByZChwKToKICAgIHdpdGggaW8ub3Bl
+          bihwLGVuY29kaW5nPSd1dGYtOCcpIGFzIGY6IHJldHVybiBmLnJlYWQoKQpk
+          ZWYgd3IocCxzKToKICAgIHdpdGggaW8ub3BlbihwLCd3JyxlbmNvZGluZz0n
+          dXRmLTgnKSBhcyBmOiBmLndyaXRlKHMpCgphPXJkKCdhcHAuanMnKQpyZXBz
+          PVsKICh1IiIiPHNwYW4gY2xhc3M9ImMiIGlkPSJ2aWRjIj4ke24/bkZpbGVz
+          KG4pOifigKYnfTwvc3Bhbj4iIiIsIHUiIiI8c3BhbiBjbGFzcz0iYyIgaWQ9
+          InZpZGMiPiR7bj9BUihuKSsnINmB2YrYr9mK2YgnOifigKYnfTwvc3Bhbj4i
+          IiIpLAogKHUiIiJjLnRleHRDb250ZW50PW4/bkZpbGVzKG4pOifYp9mG2KrY
+          uNix2YjYpyciIiIsIHUiIiJjLnRleHRDb250ZW50PW4/QVIobikrJyDZgdmK
+          2K/ZitmIJzon2KfZhtiq2LjYsdmI2YbYpyciIiIpLAogKHUiIiI8c21hbGw+
+          JHtuRmlsZXModmlkVG90YWwoKSl9IMK3INiv2LHZiNizINmF2LXZiNmR2LHY
+          qSDZhNmE2YXZiNin2K88L3NtYWxsPiIiIiwgdSIiIjxzbWFsbD4ke0FSKHZp
+          ZFRvdGFsKCkpfSDZgdmK2K/ZitmIIMK3INiv2LHZiNizINmF2LXZiNmR2LHY
+          qSDZhNmE2YXZiNin2K88L3NtYWxsPiIiIiksCiAodSIiIjxzbWFsbD7Yp9i2
+          2LrYtyDZhNi52LHYtiDYp9mE2K/YsdmI2LM8L3NtYWxsPjwvc3Bhbj48L3Nw
+          YW4+PHNwYW4gY2xhc3M9ImMiPiR7bkZpbGVzKG4pfTwvc3Bhbj48L2J1dHRv
+          bj4iIiIsIHUiIiI8c21hbGw+2KfYtti62Lcg2YTYudix2LYg2KfZhNiv2LHZ
+          iNizPC9zbWFsbD48L3NwYW4+PC9zcGFuPjxzcGFuIGNsYXNzPSJjIj4ke0FS
+          KG4pfSDZgdmK2K/ZitmIPC9zcGFuPjwvYnV0dG9uPiIiIiksCl0KaWYgdSIi
+          IiR7QVIobil9INmB2YrYr9mK2Yg8L3NwYW4+PC9idXR0b24+IiIiIGluIGE6
+          CiAgICBwcmludCgnYXBwLmpzIGFscmVhZHkgcGF0Y2hlZCcpCmVsc2U6CiAg
+          ICBmb3Igb2xkLG5ldyBpbiByZXBzOgogICAgICAgIGFzc2VydCBvbGQgaW4g
+          YSwgJ2FuY2hvciBtaXNzaW5nOiAnK29sZFs6NDBdCiAgICAgICAgYT1hLnJl
+          cGxhY2Uob2xkLG5ldywxKQogICAgd3IoJ2FwcC5qcycsYSk7IHByaW50KCdh
+          cHAuanMgcGF0Y2hlZCcpCgpoPXJkKCdpbmRleC5odG1sJyk7IGgwPWgKaD1o
+          LnJlcGxhY2UoJ2FwcC5qcz92PTYyJywnYXBwLmpzP3Y9NjMnKQppZiBoIT1o
+          MDogd3IoJ2luZGV4Lmh0bWwnLGgpOyBwcmludCgnaW5kZXguaHRtbCBidW1w
+          ZWQnKQplbHNlOiBwcmludCgnaW5kZXguaHRtbCB1bmNoYW5nZWQnKQoKdz1y
+          ZCgnc3cuanMnKTsgdzA9dwp3PXcucmVwbGFjZSgnamF3aGFyLXY2NycsJ2ph
+          d2hhci12NjgnKS5yZXBsYWNlKCdhcHAuanM/dj02MicsJ2FwcC5qcz92PTYz
+          JykKaWYgdyE9dzA6IHdyKCdzdy5qcycsdyk7IHByaW50KCdzdy5qcyBidW1w
+          ZWQnKQplbHNlOiBwcmludCgnc3cuanMgdW5jaGFuZ2VkJykK
+          B64
+          python3 /tmp/p.py
+          git config user.name "patch-bot"
+          git config user.email "patch-bot@users.noreply.github.com"
+          git add app.js index.html sw.js
+          git commit -m "video section: say video not file" || true
+          git push
+      - name: cleanup
+        if: always()
+        run: |
+          git rm -q .github/workflows/video-wording.yml || true
+          git commit -m "remove wording workflow" || true
+          git push || true
