@@ -73,7 +73,7 @@ img,svg{max-width:100%;display:block}
   background:var(--gold2);color:#3a2d05;font-size:10px;font-weight:800;display:grid;place-items:center;padding:0 4px}
 
 /* layout */
-.main{flex:1;padding:18px 16px 96px;animation:rise .28s cubic-bezier(.2,.7,.3,1) both}
+.main{flex:1;padding:18px 16px 96px;animation:rise .3s cubic-bezier(.2,.7,.3,1)}
 @keyframes rise{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 .h2{font-size:16.5px;font-weight:700;margin:2px 0 10px;letter-spacing:.1px}
 .muted{color:var(--muted);font-size:13.5px;line-height:1.7}
@@ -190,7 +190,7 @@ img,svg{max-width:100%;display:block}
 .opt.wrong .k{background:var(--bad);color:#fff;border-color:var(--bad)}
 .opt[disabled]{cursor:default}
 .exp{margin-top:14px;padding:14px;border-radius:16px;background:var(--surface2);border:1px solid var(--line);
-  font-size:13.5px;line-height:1.85;animation:rise .22s ease both}
+  font-size:13.5px;line-height:1.85;animation:rise .22s ease}
 .exp .verdict{display:flex;align-items:center;gap:7px;font-weight:800;margin-bottom:7px;font-size:13.5px}
 .exp .pg{display:inline-block;margin-top:9px;font-size:11.5px;font-weight:700;color:#7a5f08;
   background:var(--gold-soft);border:1px solid rgba(201,162,39,.35);padding:3px 10px;border-radius:999px}
@@ -200,7 +200,7 @@ img,svg{max-width:100%;display:block}
   border:1px solid rgba(201,162,39,.35);padding:7px 13px;border-radius:999px}
 @media (prefers-color-scheme: dark){.hintbar button{color:var(--gold2)}}
 .hintbox{margin-top:11px;padding:12px 14px;border-radius:14px;background:var(--gold-soft);
-  border:1px dashed rgba(201,162,39,.5);font-size:13px;line-height:1.8;animation:rise .2s ease both}
+  border:1px dashed rgba(201,162,39,.5);font-size:13px;line-height:1.8;animation:rise .2s ease}
 .nav{padding:12px 16px calc(12px + env(safe-area-inset-bottom));border-top:1px solid var(--line);
   background:var(--surface);position:sticky;bottom:0;display:flex;gap:10px;
   box-shadow:0 -6px 20px rgba(11,59,57,.06)}
@@ -258,17 +258,17 @@ img,svg{max-width:100%;display:block}
 @keyframes sp{to{transform:rotate(360deg)}}
 .toast{position:fixed;bottom:88px;left:50%;transform:translateX(-50%);max-width:calc(100% - 40px);
   background:var(--brand);color:#fff;padding:11px 18px;border-radius:999px;font-size:13px;z-index:60;
-  box-shadow:var(--shadow-lg);animation:rise .2s ease both;text-align:center}
+  box-shadow:var(--shadow-lg);animation:rise .2s ease;text-align:center}
 .sheet-wrap{position:fixed;inset:0;background:rgba(6,20,19,.5);z-index:80;display:flex;align-items:flex-end;
   backdrop-filter:blur(2px)}
 .sheet{background:var(--surface);width:100%;max-width:600px;margin:0 auto;border-radius:24px 24px 0 0;
-  padding:18px 18px calc(24px + env(safe-area-inset-bottom));max-height:74vh;overflow:auto;animation:up .25s cubic-bezier(.2,.7,.3,1) both}
+  padding:18px 18px calc(24px + env(safe-area-inset-bottom));max-height:74vh;overflow:auto;animation:up .25s cubic-bezier(.2,.7,.3,1)}
 @keyframes up{from{transform:translateY(18px);opacity:.6}to{transform:none;opacity:1}}
 @media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
 <div id="app"></div>
-<script src="app.js?v=4"></script>
+<script src="app.js?v=5"></script>
 </body>
 </html>
