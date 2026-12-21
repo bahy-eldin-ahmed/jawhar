@@ -1,0 +1,646 @@
+/* جوهر — اختبر نفسك */
+const SUPA = 'https://eyovvggvhgpngvvymtav.supabase.co';
+const ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImV5b3Z2Z2d2aGdwbmd2dnltdGF2Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc4Mzg5ODIsImV4cCI6MjExMzQxNDk4Mn0.zPQSOzd5CmZRuAdZT9ZMMv8AwAl8pTaP0s2VrH-YCeY';
+const MAIL_DOMAIN = '@jawhar.local';
+
+const S = {
+  session: null, profile: null, subjects: [], tests: [], qcache: {},
+  screen: {name: 'home'}, attempts: [], notices: [], adminData: null
+};
+
+/* ---------- storage ---------- */
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
+  del(k) { try { localStorage.removeItem(k); } catch (e) {} }
+};
+
+/* ---------- supabase REST ---------- */
+async function authFetch(path, opts = {}) {
+  const h = Object.assign({ 'apikey': ANON, 'Content-Type': 'application/json' }, opts.headers || {});
+  if (S.session && S.session.access_token) h['Authorization'] = 'Bearer ' + S.session.access_token;
+  const r = await fetch(SUPA + path, Object.assign({}, opts, { headers: h }));
+  return r;
+}
+async function refreshSession() {
+  if (!S.session || !S.session.refresh_token) return false;
+  const r = await fetch(SUPA + '/auth/v1/token?grant_type=refresh_token', {
+    method: 'POST', headers: { 'apikey': ANON, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ refresh_token: S.session.refresh_token })
+  });
+  if (!r.ok) return false;
+  const j = await r.json();
+  S.session = j; store.set('jw_session', j);
+  return true;
+}
+async function api(path, opts = {}, retry = true) {
+  let r = await authFetch(path, opts);
+  if (r.status === 401 && retry) {
+    const ok = await refreshSession();
+    if (ok) r = await authFetch(path, opts);
+    else { await signOut(); throw new Error('انتهت الجلسة، سجّل الدخول تاني.'); }
+  }
+  if (!r.ok) {
+    let msg = 'خطأ في الاتصال';
+    try { const j = await r.json(); msg = j.message || j.error_description || j.error || msg; } catch (e) {}
+    throw new Error(msg);
+  }
+  const txt = await r.text();
+  return txt ? JSON.parse(txt) : null;
+}
+const rest = (path, opts) => api('/rest/v1' + path, opts);
+
+/* ---------- auth ---------- */
+async function signIn(username, password) {
+  const email = username.trim().toLowerCase() + MAIL_DOMAIN;
+  const r = await fetch(SUPA + '/auth/v1/token?grant_type=password', {
+    method: 'POST', headers: { 'apikey': ANON, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, password })
+  });
+  const j = await r.json();
+  if (!r.ok) throw new Error(arErr(j));
+  S.session = j; store.set('jw_session', j);
+  await loadProfile();
+}
+async function signUp(username, password) {
+  const u = username.trim().toLowerCase();
+  if (!/^[a-z0-9_\u0621-\u064A]{3,24}$/i.test(u)) throw new Error('اسم المستخدم ٣ حروف على الأقل، حروف وأرقام بدون مسافات.');
+  if (password.length < 6) throw new Error('كلمة السر ٦ حروف على الأقل.');
+  const email = u + MAIL_DOMAIN;
+  const r = await fetch(SUPA + '/auth/v1/signup', {
+    method: 'POST', headers: { 'apikey': ANON, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, password })
+  });
+  const j = await r.json();
+  if (!r.ok) throw new Error(arErr(j));
+  if (j.access_token) { S.session = j; store.set('jw_session', j); }
+  else {
+    const r2 = await fetch(SUPA + '/auth/v1/token?grant_type=password', {
+      method: 'POST', headers: { 'apikey': ANON, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password })
+    });
+    const j2 = await r2.json();
+    if (!r2.ok) throw new Error(arErr(j2));
+    S.session = j2; store.set('jw_session', j2);
+  }
+  await rest('/profiles', {
+    method: 'POST', headers: { 'Prefer': 'return=representation' },
+    body: JSON.stringify({ id: S.session.user.id, username: u })
+  });
+  await loadProfile();
+}
+function arErr(j) {
+  const m = (j && (j.message || j.msg || j.error_description || j.error)) || '';
+  if (/already registered|already been registered/i.test(m)) return 'الاسم ده متسجل قبل كده. جرّب اسم تاني أو سجّل دخول.';
+  if (/invalid login credentials/i.test(m)) return 'الاسم أو كلمة السر غلط.';
+  if (/duplicate key/i.test(m)) return 'الاسم ده متسجل قبل كده.';
+  if (/password/i.test(m)) return 'كلمة السر ضعيفة، ٦ حروف على الأقل.';
+  return m || 'حصلت مشكلة، جرّب تاني.';
+}
+async function signOut() {
+  S.session = null; S.profile = null; S.attempts = []; store.del('jw_session');
+  S.screen = { name: 'auth' };
+  render();
+}
+async function loadProfile() {
+  const rows = await rest('/profiles?select=*&id=eq.' + S.session.user.id);
+  S.profile = (rows && rows[0]) || null;
+  if (!S.profile) {
+    const u = (S.session.user.email || '').replace(MAIL_DOMAIN, '');
+    await rest('/profiles', { method: 'POST', headers: { 'Prefer': 'return=representation' }, body: JSON.stringify({ id: S.session.user.id, username: u }) });
+    const r2 = await rest('/profiles?select=*&id=eq.' + S.session.user.id);
+    S.profile = (r2 && r2[0]) || { username: u, is_admin: false };
+  }
+  await rest('/profiles?id=eq.' + S.session.user.id, { method: 'PATCH', body: JSON.stringify({ last_seen: new Date().toISOString() }) });
+}
+
+/* ---------- data ---------- */
+async function loadContent(force) {
+  if (S.subjects.length && !force) return;
+  const [subs, tests] = await Promise.all([
+    rest('/subjects?select=*&order=sort'),
+    rest('/tests?select=*&active=eq.true&order=subject,sort')
+  ]);
+  S.subjects = subs || [];
+  S.tests = tests || [];
+}
+async function loadQuestions(testId) {
+  if (S.qcache[testId]) return S.qcache[testId];
+  const qs = await rest('/questions?select=*&test_id=eq.' + encodeURIComponent(testId) + '&order=ord');
+  S.qcache[testId] = qs || [];
+  return S.qcache[testId];
+}
+async function loadAttempts() {
+  S.attempts = await rest('/attempts?select=*&order=created_at.desc&limit=300') || [];
+}
+async function loadNotices() {
+  S.notices = await rest('/notices?select=*&order=created_at.desc&limit=20') || [];
+}
+
+/* ---------- helpers ---------- */
+const AR = ['٠','١','٢','٣','٤','٥','٦','٧','٨','٩'];
+const num = n => String(n).replace(/[0-9]/g, d => AR[+d]);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const LEVELS = { easy: 'سهل', medium: 'وسط', hard: 'صعب' };
+function grade(p) {
+  if (p >= 90) return ['ممتاز', '#1f8a4c'];
+  if (p >= 80) return ['جيد جدًا', '#2f8f5b'];
+  if (p >= 70) return ['جيد', '#7a8f2f'];
+  if (p >= 60) return ['مقبول', '#b4770a'];
+  if (p >= 50) return ['ضعيف', '#c0702b'];
+  return ['ضعيف جدًا', '#c0392b'];
+}
+function endPhrase(p) {
+  if (p >= 90) return 'تمام! إنت ماسك المادة. جرّب مستوى أصعب.';
+  if (p >= 75) return 'كويس جدًا، فاضل شوية مراجعة على اللي غلطت فيه.';
+  if (p >= 60) return 'مقبول. اقرأ شرح الأسئلة اللي غلطت فيها وارجع جرّب تاني.';
+  if (p >= 40) return 'محتاج تراجع الجزء ده من الكتاب تاني قبل ما تعيد.';
+  return 'متقلش همّ. ابدأ بالأجزاء السهلة، واقرأ الشرح، وبعدها ارجع للامتحان ده.';
+}
+function dt(iso) {
+  const d = new Date(iso);
+  const p = n => String(n).padStart(2, '0');
+  return num(p(d.getDate()) + '/' + p(d.getMonth() + 1) + '/' + d.getFullYear());
+}
+function toast(msg) {
+  const el = document.createElement('div');
+  el.className = 'toast'; el.textContent = msg; document.body.appendChild(el);
+  setTimeout(() => el.remove(), 2200);
+}
+
+/* ---------- router ---------- */
+const app = () => document.getElementById('app');
+function go(name, params) { S.screen = Object.assign({ name }, params || {}); window.scrollTo(0, 0); render(); }
+function render() {
+  if (!S.session) return renderAuth();
+  switch (S.screen.name) {
+    case 'home': return renderHome();
+    case 'subject': return renderSubject();
+    case 'test': return renderTest();
+    case 'result': return renderResult();
+    case 'results': return renderResults();
+    case 'settings': return renderSettings();
+    case 'admin': return renderAdmin();
+    default: return renderHome();
+  }
+}
+function shell(title, body, opts = {}) {
+  app().innerHTML = `
+  <div class="top">
+    ${opts.back ? `<button class="iconbtn" onclick="${opts.back}">→</button>` : `<div class="gem">ج</div>`}
+    <h1>${esc(title)}</h1><div class="sp"></div>
+    ${opts.right || ''}
+  </div>
+  <div class="main">${body}</div>
+  ${tabbar(opts.tab)}`;
+}
+function tabbar(active) {
+  const t = (k, ic, lb) => `<button class="${active === k ? 'on' : ''}" onclick="nav('${k}')"><span class="ii">${ic}</span>${lb}</button>`;
+  return `<div class="tabbar">
+    ${t('home', '⌂', 'الرئيسية')}
+    ${t('results', '◷', 'نتائجي')}
+    ${t('settings', '⚙', 'الإعدادات')}
+    ${S.profile && S.profile.is_admin ? t('admin', '⛨', 'إدارة') : ''}
+  </div>`;
+}
+function nav(k) {
+  if (k === 'results') { loadAttempts().then(() => go('results')).catch(e => toast(e.message)); return; }
+  go(k);
+}
+
+/* ---------- auth ---------- */
+function renderAuth(mode = 'in', err = '', ok = '') {
+  app().innerHTML = `
+  <div class="auth">
+    <div class="logo"><div class="gem" style="width:44px;height:44px;font-size:22px;border-radius:13px">ج</div></div>
+    <h1>جوهر</h1>
+    <p class="s">اختبر نفسك في مواد الفرقة الرابعة — مجانًا للجميع</p>
+    <div class="card" style="padding:18px">
+      ${err ? `<div class="err">${esc(err)}</div>` : ''}
+      ${ok ? `<div class="okmsg">${esc(ok)}</div>` : ''}
+      <div class="field"><label>اسم المستخدم</label><input id="u" autocomplete="username" placeholder="مثال: ahmed_99"></div>
+      <div class="field"><label>كلمة السر</label><input id="p" type="password" autocomplete="current-password" placeholder="٦ حروف على الأقل"></div>
+      <button class="btn gold" id="go" style="margin-top:6px">${mode === 'in' ? 'دخول' : 'إنشاء الحساب'}</button>
+      <div style="text-align:center;margin-top:14px">
+        <button class="muted" id="sw">${mode === 'in' ? 'معندكش حساب؟ اعمل حساب جديد' : 'عندك حساب؟ سجّل دخول'}</button>
+      </div>
+    </div>
+    <p class="muted" style="text-align:center;margin-top:18px;font-size:12.5px">الأسئلة والملفات متاحة بعد الدخول فقط.</p>
+  </div>`;
+  document.getElementById('sw').onclick = () => renderAuth(mode === 'in' ? 'up' : 'in');
+  const submit = async () => {
+    const u = document.getElementById('u').value.trim();
+    const p = document.getElementById('p').value;
+    if (!u || !p) return renderAuth(mode, 'اكتب الاسم وكلمة السر.');
+    const btn = document.getElementById('go'); btn.disabled = true; btn.textContent = 'لحظة...';
+    try {
+      if (mode === 'in') await signIn(u, p); else await signUp(u, p);
+      await loadContent(true); await loadNotices();
+      go('home');
+    } catch (e) { renderAuth(mode, e.message); }
+  };
+  document.getElementById('go').onclick = submit;
+  document.getElementById('p').onkeydown = e => { if (e.key === 'Enter') submit(); };
+}
+
+/* ---------- home ---------- */
+async function renderHome() {
+  shell('جوهر', `<div class="loader"><div class="spin"></div></div>`, { tab: 'home' });
+  try { await loadContent(); await loadNotices(); } catch (e) { toast(e.message); }
+  const name = S.profile ? S.profile.username : '';
+  const unseen = S.notices.filter(n => !store.get('jw_seen_' + n.id, false)).length;
+  const cards = S.subjects.map(s => {
+    const ts = S.tests.filter(t => t.subject === s.code);
+    const c = { easy: ts.filter(t => t.level === 'easy').length, medium: ts.filter(t => t.level === 'medium').length, hard: ts.filter(t => t.level === 'hard').length };
+    return `<button class="subj" onclick="go('subject',{code:'${s.code}'})">
+      <span class="bar" style="background:${s.color}"></span>
+      <span class="ic" style="background:${s.color}">${esc(s.short ? s.short.slice(0, 2) : '')}</span>
+      <span class="tx"><span class="nm">${esc(s.name)}</span>
+      <span class="mt">${num(c.easy)} سهل · ${num(c.medium)} وسط · ${num(c.hard)} صعب</span></span>
+      <span class="badge">${num(ts.length)} اختبار</span>
+    </button>`;
+  }).join('');
+  const body = `
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px">
+      <div style="flex:1">
+        <div class="h2" style="margin:0">أهلًا، ${esc(name)}</div>
+        <div class="muted">اختار المادة وابدأ اختبر نفسك</div>
+      </div>
+      <button class="iconbtn" style="background:var(--card);color:var(--ink);border-color:var(--line);position:relative"
+        onclick="showNotices()">🔔${unseen ? `<span style="position:absolute;top:-4px;left:-4px;background:var(--bad);color:#fff;border-radius:99px;font-size:10px;padding:1px 5px">${num(unseen)}</span>` : ''}</button>
+    </div>
+    ${cards || '<div class="card" style="padding:16px">مفيش مواد متاحة دلوقتي.</div>'}
+    <div class="card" style="padding:14px;margin-top:14px">
+      <div class="h2" style="margin:0 0 6px;font-size:15px">إزاي تذاكر من هنا</div>
+      <div class="muted">ابدأ بمستوى «سهل» (أسئلة جزء واحد من الكتاب)، وبعدها «وسط» (الكتاب كله)، وبعدها «صعب» (امتحان الإتمام ٥٠ سؤال). كل سؤال معاه شرح ورقم صفحة الكتاب.</div>
+    </div>`;
+  shell('جوهر', body, { tab: 'home' });
+}
+function showNotices() {
+  const items = S.notices.length ? S.notices.map(n => {
+    store.set('jw_seen_' + n.id, true);
+    return `<div class="row"><div style="flex:1"><b>${esc(n.title)}</b><div class="muted">${esc(n.body || '')}</div></div><div class="muted">${dt(n.created_at)}</div></div>`;
+  }).join('') : '<div class="row"><div class="muted">مفيش إشعارات جديدة.</div></div>';
+  const d = document.createElement('div');
+  d.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:80;display:flex;align-items:flex-end';
+  d.innerHTML = `<div style="background:var(--card);width:100%;max-width:640px;margin:0 auto;border-radius:20px 20px 0 0;padding:16px 16px 26px;max-height:70vh;overflow:auto">
+    <div class="h2">الإشعارات</div>${items}
+    <button class="btn ghost" style="margin-top:12px" onclick="this.closest('div').parentElement.remove()">قفل</button></div>`;
+  d.onclick = e => { if (e.target === d) d.remove(); };
+  document.body.appendChild(d);
+}
+
+/* ---------- subject ---------- */
+function renderSubject() {
+  const s = S.subjects.find(x => x.code === S.screen.code) || { name: 'مادة', code: S.screen.code, color: '#0a3a38' };
+  const lvl = S.screen.level || 'easy';
+  const tests = S.tests.filter(t => t.subject === s.code && t.level === lvl);
+  const best = {};
+  S.attempts.forEach(a => { if (a.test_id && (!best[a.test_id] || a.score > best[a.test_id])) best[a.test_id] = a.score; });
+  const list = tests.length ? tests.map(t => {
+    const b = best[t.id];
+    return `<button class="test" onclick="startTest('${t.id}')">
+      <div class="tt"><div class="t1">${esc(t.title)}</div>
+      <div class="t2">${num(t.n || '')}${t.n ? ' سؤال · ' : ''}${b != null ? 'أفضل درجة: ' + num(Math.round(b)) + ' من ١٠٠' : 'لسه محلتوش'}</div></div>
+      <div class="go">${b != null ? 'أعد' : 'ابدأ'}</div></button>`;
+  }).join('') : '<div class="card" style="padding:16px" class="muted">مفيش اختبارات في المستوى ده لسه.</div>';
+  const seg = ['easy', 'medium', 'hard'].map(k =>
+    `<button class="${lvl === k ? 'on' : ''}" onclick="go('subject',{code:'${s.code}',level:'${k}'})">${LEVELS[k]}</button>`).join('');
+  shell(s.name, `
+    <div class="seg">${seg}</div>
+    <div class="muted" style="margin-bottom:12px">${lvl === 'easy' ? 'أسئلة كل جزء من الكتاب لوحده — ابدأ من هنا.' : lvl === 'medium' ? 'امتحانات على الكتاب كله.' : 'امتحان الإتمام: ٥٠ سؤال على المادة كاملة.'}</div>
+    ${list}`, { back: "go('home')", tab: 'home' });
+  loadCounts(s.code, tests);
+}
+async function loadCounts(code, tests) {
+  if (!tests.length) return;
+  const ids = tests.map(t => t.id);
+  try {
+    const rows = await rest('/questions?select=test_id&test_id=in.(' + ids.map(encodeURIComponent).join(',') + ')');
+    const c = {}; (rows || []).forEach(r => c[r.test_id] = (c[r.test_id] || 0) + 1);
+    tests.forEach(t => t.n = c[t.id] || 0);
+    if (S.screen.name === 'subject') renderSubject();
+  } catch (e) {}
+}
+
+/* ---------- test ---------- */
+let RUN = null;
+async function startTest(id) {
+  const t = S.tests.find(x => x.id === id);
+  shell(t ? t.title : 'اختبار', `<div class="loader"><div class="spin"></div></div>`, { back: `go('subject',{code:'${t ? t.subject : ''}'})` });
+  try {
+    const qs = await loadQuestions(id);
+    if (!qs.length) { toast('الاختبار ده لسه فاضي.'); return go('subject', { code: t.subject }); }
+    RUN = { test: t, qs, i: 0, answers: [], hints: 3, hintShown: false, started: Date.now(), locked: false };
+    renderTest();
+  } catch (e) { toast(e.message); }
+}
+function renderTest() {
+  const r = RUN; if (!r) return go('home');
+  const q = r.qs[r.i];
+  const done = r.answers.filter(a => a != null).length;
+  const pct = Math.round(done / r.qs.length * 100);
+  const opts = q.options.map((o, k) =>
+    `<button class="opt" data-k="${k}" onclick="pick(${k})"><span class="k">${num(k + 1)}</span><span>${esc(o)}</span></button>`).join('');
+  shell(r.test.title, `
+    <div class="qwrap">
+      <div class="qmeta"><span class="muted">${num(r.i + 1)} من ${num(r.qs.length)}</span><div class="prog"><i style="width:${pct}%"></i></div></div>
+      <div class="qtext">${esc(q.q)}</div>
+      <div id="opts">${opts}</div>
+      <div class="hintbar">
+        <button onclick="showHint()" id="hintbtn">💡 تلميح (${num(r.hints)})</button>
+      </div>
+      <div id="hintbox"></div>
+      <div id="exp"></div>
+    </div>
+    <div class="nav">
+      <button class="btn ghost" style="flex:0 0 auto;width:auto;padding:14px 18px" onclick="askExit()">خروج</button>
+      <button class="btn" id="next" disabled onclick="nextQ()">${r.i + 1 === r.qs.length ? 'خلّص الاختبار' : 'التالي'}</button>
+    </div>`, { back: "askExit()" });
+  r.locked = false; r.hintShown = false;
+}
+function pick(k) {
+  const r = RUN; if (!r || r.locked) return;
+  const q = r.qs[r.i];
+  r.locked = true; r.answers[r.i] = k;
+  const opts = document.querySelectorAll('#opts .opt');
+  opts.forEach(el => { el.disabled = true; });
+  opts[q.answer].classList.add('right');
+  if (k !== q.answer) opts[k].classList.add('wrong');
+  const ok = k === q.answer;
+  document.getElementById('exp').innerHTML = `
+    <div class="exp">
+      <div style="font-weight:700;color:${ok ? 'var(--ok)' : 'var(--bad)'};margin-bottom:6px">${ok ? '✔ إجابة صحيحة' : '✘ الإجابة الصحيحة: ' + esc(q.options[q.answer])}</div>
+      <div>${esc(q.explain || '')}</div>
+      ${q.page ? `<div class="pg">الكتاب ص ${esc(q.page)}</div>` : ''}
+    </div>`;
+  document.getElementById('hintbtn').style.display = 'none';
+  document.getElementById('next').disabled = false;
+}
+function showHint() {
+  const r = RUN; if (!r || r.locked || r.hints <= 0) return;
+  const q = r.qs[r.i];
+  if (!q.hint) return toast('مفيش تلميح للسؤال ده.');
+  r.hints--; r.hintShown = true;
+  document.getElementById('hintbox').innerHTML = `<div class="hintbox">💡 ${esc(q.hint)}</div>`;
+  document.getElementById('hintbtn').textContent = '💡 تلميح (' + num(r.hints) + ')';
+}
+function nextQ() {
+  const r = RUN;
+  if (r.i + 1 < r.qs.length) { r.i++; renderTest(); }
+  else finishTest();
+}
+function askExit() {
+  if (!confirm('هتخرج من الاختبار وتضيع الإجابات؟')) return;
+  RUN = null; go('subject', { code: S.screen.code || (RUN && RUN.test.subject) });
+}
+async function finishTest() {
+  const r = RUN;
+  const correct = r.answers.reduce((a, k, i) => a + (k === r.qs[i].answer ? 1 : 0), 0);
+  const total = r.qs.length;
+  const score = Math.round(correct / total * 100);
+  const seconds = Math.round((Date.now() - r.started) / 1000);
+  S.lastRun = { test: r.test, qs: r.qs, answers: r.answers, correct, total, score, seconds };
+  try {
+    await rest('/attempts', {
+      method: 'POST', headers: { 'Prefer': 'return=minimal' },
+      body: JSON.stringify({ user_id: S.session.user.id, test_id: r.test.id, subject: r.test.subject, level: r.test.level, score, correct, total, seconds, answers: r.answers })
+    });
+    S.attempts.unshift({ test_id: r.test.id, subject: r.test.subject, level: r.test.level, score, correct, total, created_at: new Date().toISOString() });
+  } catch (e) { toast('النتيجة محصلتش تتسجل: ' + e.message); }
+  RUN = null;
+  go('result');
+}
+function renderResult() {
+  const r = S.lastRun; if (!r) return go('home');
+  const [g, col] = grade(r.score);
+  const rev = r.qs.map((q, i) => {
+    const mine = r.answers[i];
+    const ok = mine === q.answer;
+    return `<div class="rev"><div class="qq">${num(i + 1)}. ${esc(q.q)}</div>
+      <div class="a ${ok ? 'g' : 'b'}">إجابتك: ${mine == null ? '—' : esc(q.options[mine])} ${ok ? '✔' : '✘'}</div>
+      ${ok ? '' : `<div class="a g">الصح: ${esc(q.options[q.answer])}</div>`}
+      <div class="a muted" style="color:var(--mut)">${esc(q.explain || '')}</div>
+      ${q.page ? `<div class="pg" style="font-size:12px;color:var(--gold)">الكتاب ص ${esc(q.page)}</div>` : ''}</div>`;
+  }).join('');
+  shell('النتيجة', `
+    <div class="score">
+      <div class="n">${num(r.score)}</div>
+      <div class="d">${num(r.correct)} صح من ${num(r.total)} · ${num(Math.floor(r.seconds / 60))}:${String(r.seconds % 60).padStart(2, '0')} دقيقة</div>
+      <div class="pill" style="background:${col}22;color:${col};border:1px solid ${col}55">${g}</div>
+      <div class="muted" style="margin-top:12px">${endPhrase(r.score)}</div>
+    </div>
+    <div style="padding:0 0 6px"><div class="h2">مراجعة الإجابات</div>${rev}</div>
+    <div class="grid2" style="margin-bottom:14px">
+      <button class="btn" onclick="startTest('${r.test.id}')">أعد الاختبار</button>
+      <button class="btn ghost" onclick="go('subject',{code:'${r.test.subject}',level:'${r.test.level}'})">اختبارات تانية</button>
+    </div>`, { tab: 'home' });
+}
+
+/* ---------- my results ---------- */
+function renderResults() {
+  const bySub = {};
+  S.attempts.forEach(a => { (bySub[a.subject] = bySub[a.subject] || []).push(a); });
+  const subs = Object.keys(bySub).map(code => {
+    const s = S.subjects.find(x => x.code === code) || { name: code, color: '#0a3a38' };
+    const list = bySub[code];
+    const avg = Math.round(list.reduce((x, a) => x + a.score, 0) / list.length);
+    const [g, col] = grade(avg);
+    const rows = list.slice(0, 8).map(a => {
+      const t = S.tests.find(x => x.id === a.test_id);
+      return `<div class="row"><div class="sp">${esc(t ? t.title : a.test_id)}<div class="muted">${LEVELS[a.level] || ''} · ${dt(a.created_at)}</div></div>
+        <div class="bignum" style="color:${grade(a.score)[1]}">${num(Math.round(a.score))}</div></div>`;
+    }).join('');
+    return `<div class="card" style="margin-bottom:12px;overflow:hidden">
+      <div style="padding:12px 14px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px">
+        <span style="width:10px;height:10px;border-radius:99px;background:${s.color}"></span>
+        <b style="flex:1">${esc(s.name)}</b>
+        <span class="pill" style="margin:0;background:${col}22;color:${col};border:1px solid ${col}55">${g} · ${num(avg)}</span>
+      </div>${rows}</div>`;
+  }).join('');
+  const total = S.attempts.length;
+  const avgAll = total ? Math.round(S.attempts.reduce((x, a) => x + a.score, 0) / total) : 0;
+  shell('نتائجي', `
+    <div class="grid2" style="margin-bottom:14px">
+      <div class="stat"><div class="v">${num(total)}</div><div class="l">محاولة</div></div>
+      <div class="stat"><div class="v">${num(avgAll)}</div><div class="l">متوسط الدرجات</div></div>
+    </div>
+    ${subs || '<div class="card" style="padding:16px"><div class="muted">لسه محلتش أي اختبار. ابدأ من الرئيسية.</div></div>'}`, { tab: 'results' });
+}
+
+/* ---------- settings ---------- */
+function renderSettings() {
+  const p = S.profile || {};
+  shell('الإعدادات', `
+    <div class="card" style="padding:16px;margin-bottom:12px">
+      <div class="row" style="border:0;padding:0 0 10px"><div class="sp"><b>${esc(p.username || '')}</b>
+        <div class="muted">${p.is_admin ? 'حساب إدارة' : 'طالب'} · مسجل ${p.created_at ? dt(p.created_at) : ''}</div></div></div>
+    </div>
+    <div class="card" style="padding:16px;margin-bottom:12px">
+      <div style="display:flex;align-items:center;gap:10px">
+        <div style="flex:1"><b>تنبيهات المذاكرة</b><div class="muted">تنبيه يفتكرك تذاكر وتحل اختبار</div></div>
+        <input type="checkbox" id="remind" ${p.remind !== false ? 'checked' : ''} style="width:22px;height:22px" onchange="toggleRemind(this.checked)">
+      </div>
+    </div>
+    <div class="card" style="padding:16px;margin-bottom:12px">
+      <b>مشكلة أو اقتراح</b><div class="muted" style="margin-bottom:8px">اكتب رسالتك وهتوصل لصاحب التطبيق.</div>
+      <div class="field"><textarea id="msg" rows="3" placeholder="اكتب هنا..."></textarea></div>
+      <button class="btn" onclick="sendMsg()">إرسال</button>
+    </div>
+    <button class="btn ghost" onclick="signOut()">تسجيل الخروج</button>`, { tab: 'settings' });
+}
+async function toggleRemind(v) {
+  try {
+    await rest('/profiles?id=eq.' + S.session.user.id, { method: 'PATCH', body: JSON.stringify({ remind: v }) });
+    S.profile.remind = v;
+    if (v && 'Notification' in window && Notification.permission === 'default') Notification.requestPermission();
+    toast(v ? 'التنبيهات شغالة' : 'التنبيهات متوقفة');
+  } catch (e) { toast(e.message); }
+}
+async function sendMsg() {
+  const el = document.getElementById('msg');
+  const body = el.value.trim(); if (!body) return toast('اكتب رسالتك الأول.');
+  try {
+    await rest('/messages', { method: 'POST', headers: { 'Prefer': 'return=minimal' }, body: JSON.stringify({ user_id: S.session.user.id, body }) });
+    el.value = ''; toast('وصلت الرسالة، شكرًا.');
+  } catch (e) { toast(e.message); }
+}
+
+/* ---------- admin ---------- */
+async function renderAdmin() {
+  if (!S.profile || !S.profile.is_admin) return go('home');
+  const tab = S.screen.tab || 'overview';
+  shell('الإدارة', `<div class="loader"><div class="spin"></div></div>`, { tab: 'admin' });
+  try {
+    if (!S.adminData) {
+      const [profiles, attempts, msgs] = await Promise.all([
+        rest('/profiles?select=id,username,created_at,last_seen,is_admin&order=created_at.desc'),
+        rest('/attempts?select=user_id,test_id,subject,level,score,correct,total,created_at&order=created_at.desc&limit=500'),
+        rest('/messages?select=*&order=created_at.desc&limit=100')
+      ]);
+      S.adminData = { profiles: profiles || [], attempts: attempts || [], msgs: msgs || [] };
+    }
+  } catch (e) { toast(e.message); }
+  const d = S.adminData || { profiles: [], attempts: [], msgs: [] };
+  const tabs = [['overview', 'نظرة عامة'], ['students', 'الطلبة'], ['results', 'النتائج'], ['msgs', 'الرسائل'], ['add', 'إضافة اختبار']];
+  const tabbarHtml = `<div class="tabs">${tabs.map(t => `<button class="${tab === t[0] ? 'on' : ''}" onclick="go('admin',{tab:'${t[0]}'})">${t[1]}</button>`).join('')}</div>`;
+  let body = '';
+  if (tab === 'overview') {
+    const today = new Date(); today.setHours(0, 0, 0, 0);
+    const activeToday = new Set(d.attempts.filter(a => new Date(a.created_at) >= today).map(a => a.user_id)).size;
+    const week = new Date(Date.now() - 7 * 864e5);
+    const activeWeek = new Set(d.attempts.filter(a => new Date(a.created_at) >= week).map(a => a.user_id)).size;
+    const avg = d.attempts.length ? Math.round(d.attempts.reduce((x, a) => x + a.score, 0) / d.attempts.length) : 0;
+    body = `<div class="grid2">
+      <div class="stat"><div class="v">${num(d.profiles.length)}</div><div class="l">طالب مسجل</div></div>
+      <div class="stat"><div class="v">${num(d.attempts.length)}</div><div class="l">محاولة</div></div>
+      <div class="stat"><div class="v">${num(activeToday)}</div><div class="l">حلّوا النهاردة</div></div>
+      <div class="stat"><div class="v">${num(avg)}</div><div class="l">متوسط الدرجات</div></div>
+    </div>
+    <div class="card" style="padding:14px;margin-top:12px"><b>نشاط آخر ٧ أيام</b><div class="muted">${num(activeWeek)} طالب حلّوا اختبار</div></div>
+    <div class="card" style="padding:14px;margin-top:12px"><b>إشعار جديد</b>
+      <div class="field" style="margin-top:8px"><input id="nt" placeholder="عنوان الإشعار"></div>
+      <div class="field"><input id="nb" placeholder="نص الإشعار (اختياري)"></div>
+      <button class="btn" onclick="addNotice()">أرسل للكل</button></div>`;
+  } else if (tab === 'students') {
+    const rows = d.profiles.map(p => {
+      const n = d.attempts.filter(a => a.user_id === p.id).length;
+      const last = p.last_seen ? dt(p.last_seen) : '—';
+      return `<div class="row"><div class="sp"><b>${esc(p.username)}</b>${p.is_admin ? ' <span class="badge">إدارة</span>' : ''}
+        <div class="muted">مسجل ${dt(p.created_at)} · آخر دخول ${last}</div></div>
+        <div class="muted">${num(n)} محاولة</div></div>`;
+    }).join('');
+    body = `<div class="card" style="overflow:hidden">${rows || '<div class="row"><div class="muted">مفيش طلبة.</div></div>'}</div>`;
+  } else if (tab === 'results') {
+    const byTest = {};
+    d.attempts.forEach(a => { const k = a.test_id; (byTest[k] = byTest[k] || []).push(a); });
+    const rows = Object.keys(byTest).map(k => {
+      const list = byTest[k]; const t = S.tests.find(x => x.id === k);
+      const avg = Math.round(list.reduce((x, a) => x + a.score, 0) / list.length);
+      return `<div class="row"><div class="sp">${esc(t ? t.title : k)}<div class="muted">${num(list.length)} محاولة</div></div>
+        <div class="bignum">${num(avg)}</div></div>`;
+    }).join('');
+    const recent = d.attempts.slice(0, 30).map(a => {
+      const p = d.profiles.find(x => x.id === a.user_id);
+      const t = S.tests.find(x => x.id === a.test_id);
+      return `<div class="row"><div class="sp">${esc(p ? p.username : '—')}<div class="muted">${esc(t ? t.title : a.test_id)} · ${dt(a.created_at)}</div></div><div class="bignum">${num(Math.round(a.score))}</div></div>`;
+    }).join('');
+    body = `<div class="h2">المتوسطات لكل اختبار</div><div class="card" style="overflow:hidden;margin-bottom:14px">${rows || '<div class="row"><div class="muted">مفيش نتائج.</div></div>'}</div>
+      <div class="h2">آخر المحاولات</div><div class="card" style="overflow:hidden">${recent || ''}</div>`;
+  } else if (tab === 'msgs') {
+    const rows = d.msgs.map(m => {
+      const p = d.profiles.find(x => x.id === m.user_id);
+      return `<div class="card" style="padding:12px 14px;margin-bottom:10px">
+        <div class="muted">${esc(p ? p.username : '—')} · ${dt(m.created_at)}</div>
+        <div style="margin:6px 0">${esc(m.body)}</div>
+        ${m.reply ? `<div class="okmsg" style="margin:0">ردك: ${esc(m.reply)}</div>` : `
+        <div class="field" style="margin:6px 0"><input id="rp-${m.id}" placeholder="اكتب الرد"></div>
+        <button class="btn ghost" onclick="replyMsg(${m.id})">رد</button>`}
+      </div>`;
+    }).join('');
+    body = rows || '<div class="card" style="padding:16px"><div class="muted">مفيش رسائل.</div></div>';
+  } else if (tab === 'add') {
+    const opts = S.subjects.map(s => `<option value="${s.code}">${esc(s.name)}</option>`).join('');
+    body = `<div class="card" style="padding:16px">
+      <div class="field"><label>المادة</label><select id="a-sub">${opts}</select></div>
+      <div class="field"><label>المستوى</label><select id="a-lvl"><option value="easy">سهل</option><option value="medium">وسط</option><option value="hard">صعب</option></select></div>
+      <div class="field"><label>اسم الاختبار</label><input id="a-title" placeholder="مثال: امتحان الفصل الأول"></div>
+      <div class="field"><label>الأسئلة (كل سؤال في سطر JSON)</label>
+        <textarea id="a-json" rows="8" placeholder='{"q":"نص السؤال","o":["أ","ب","ج","د"],"k":0,"explain":"الشرح","hint":"تلميح","page":"17"}'></textarea></div>
+      <button class="btn" onclick="addTest()">أضف الاختبار</button>
+      <div class="muted" style="margin-top:10px">k = رقم الإجابة الصحيحة (٠ للأولى). الاختبار يظهر للطلبة على طول.</div>
+    </div>`;
+  }
+  shell('الإدارة', tabbarHtml + body, { tab: 'admin' });
+}
+async function addNotice() {
+  const t = document.getElementById('nt').value.trim(); if (!t) return toast('اكتب عنوان.');
+  const b = document.getElementById('nb').value.trim();
+  try {
+    await rest('/notices', { method: 'POST', headers: { 'Prefer': 'return=minimal' }, body: JSON.stringify({ title: t, body: b, kind: 'info' }) });
+    S.notices.unshift({ id: Date.now(), title: t, body: b, created_at: new Date().toISOString() });
+    toast('الإشعار اتنشر');
+  } catch (e) { toast(e.message); }
+}
+async function replyMsg(id) {
+  const el = document.getElementById('rp-' + id);
+  const v = el.value.trim(); if (!v) return;
+  try {
+    await rest('/messages?id=eq.' + id, { method: 'PATCH', body: JSON.stringify({ reply: v, replied_at: new Date().toISOString() }) });
+    S.adminData = null; renderAdmin();
+  } catch (e) { toast(e.message); }
+}
+async function addTest() {
+  const subject = document.getElementById('a-sub').value;
+  const level = document.getElementById('a-lvl').value;
+  const title = document.getElementById('a-title').value.trim();
+  const raw = document.getElementById('a-json').value.trim();
+  if (!title || !raw) return toast('اكتب الاسم والأسئلة.');
+  let qs;
+  try { qs = raw.split('\n').filter(x => x.trim()).map(x => JSON.parse(x)); }
+  catch (e) { return toast('صيغة السؤال غلط: ' + e.message); }
+  const id = subject + '-x' + Date.now().toString(36);
+  try {
+    await rest('/tests', { method: 'POST', headers: { 'Prefer': 'return=minimal' }, body: JSON.stringify({ id, subject, level, title, sort: 99, active: true }) });
+    await rest('/questions', { method: 'POST', headers: { 'Prefer': 'return=minimal' }, body: JSON.stringify(qs.map((q, i) => ({ test_id: id, ord: i + 1, q: q.q, options: q.o, answer: q.k, explain: q.explain || null, hint: q.hint || null, page: q.page || null }))) });
+    S.tests = []; S.qcache = {}; S.adminData = null;
+    await loadContent(true);
+    toast('الاختبار اتضاف وظهر للطلبة');
+    go('admin', { tab: 'add' });
+  } catch (e) { toast(e.message); }
+}
+
+/* ---------- boot ---------- */
+(async function boot() {
+  const saved = store.get('jw_session', null);
+  if (saved) {
+    S.session = saved;
+    try {
+      await loadProfile();
+      await loadContent(true); await loadNotices(); await loadAttempts();
+      S.screen = { name: 'home' };
+    } catch (e) { S.session = null; store.del('jw_session'); }
+  }
+  render();
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+})();
