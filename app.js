@@ -327,15 +327,19 @@ function renderSubject() {
     ${list}`, { back: "go('home')", tab: 'home' });
   loadCounts(s.code, tests);
 }
+const COUNTED = {};
 async function loadCounts(code, tests) {
   if (!tests.length) return;
+  if (COUNTED[code]) return;
+  COUNTED[code] = true;
   const ids = tests.map(t => t.id);
   try {
     const rows = await rest('/questions?select=test_id&test_id=in.(' + ids.map(encodeURIComponent).join(',') + ')');
     const c = {}; (rows || []).forEach(r => c[r.test_id] = (c[r.test_id] || 0) + 1);
-    tests.forEach(t => t.n = c[t.id] || 0);
-    if (S.screen.name === 'subject' && S.screen.code === code) renderSubject();
-  } catch (e) {}
+    let changed = false;
+    tests.forEach(t => { const v = c[t.id] || 0; if (t.n !== v) { t.n = v; changed = true; } });
+    if (changed && S.screen.name === 'subject' && S.screen.code === code) renderSubject();
+  } catch (e) { COUNTED[code] = false; }
 }
 
 /* ---------- test ---------- */
