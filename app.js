@@ -319,7 +319,7 @@ async function loadCounts(code, tests) {
     const rows = await rest('/questions?select=test_id&test_id=in.(' + ids.map(encodeURIComponent).join(',') + ')');
     const c = {}; (rows || []).forEach(r => c[r.test_id] = (c[r.test_id] || 0) + 1);
     tests.forEach(t => t.n = c[t.id] || 0);
-    if (S.screen.name === 'subject') renderSubject();
+    if (S.screen.name === 'subject' && S.screen.code === code) renderSubject();
   } catch (e) {}
 }
 
@@ -332,6 +332,7 @@ async function startTest(id) {
     const qs = await loadQuestions(id);
     if (!qs.length) { toast('الاختبار ده لسه فاضي.'); return go('subject', { code: t.subject }); }
     RUN = { test: t, qs, i: 0, answers: [], hints: 3, hintShown: false, started: Date.now(), locked: false };
+    S.screen = { name: 'test' };
     renderTest();
   } catch (e) { toast(e.message); }
 }
