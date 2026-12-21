@@ -142,6 +142,19 @@ const AR = ['٠','١','٢','٣','٤','٥','٦','٧','٨','٩'];
 const num = n => String(n).replace(/[0-9]/g, d => AR[+d]);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const LEVELS = { easy: 'سهل', medium: 'وسط', hard: 'صعب' };
+
+const ICONS = {
+  home:'<svg viewBox="0 0 24 24"><path d="M3.5 10.6 12 3.6l8.5 7"/><path d="M5.8 9.8V20.4h12.4V9.8"/></svg>',
+  results:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.4"/><path d="M12 7.6V12l2.9 1.9"/></svg>',
+  settings:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.1"/><path d="M12 2.8v2.4M12 18.8v2.4M4.5 12H2.1M21.9 12h-2.4M6.7 6.7 5 5M19 19l-1.7-1.7M6.7 17.3 5 19M19 5l-1.7 1.7"/></svg>',
+  admin:'<svg viewBox="0 0 24 24"><path d="M12 3.2 19 6v5.6c0 4.4-3 8-7 9.4-4-1.4-7-5-7-9.4V6z"/><path d="M9.4 12.2l1.9 1.9 3.4-3.7"/></svg>',
+  bell:'<svg viewBox="0 0 24 24"><path d="M18 15.4V11a6 6 0 1 0-12 0v4.4L4.6 18h14.8z"/><path d="M10 20.8h4"/></svg>',
+  back:'<svg viewBox="0 0 24 24"><path d="M9.5 5 16.5 12l-7 7"/></svg>',
+  chev:'<svg class="chev" viewBox="0 0 24 24"><path d="M14.5 6 8 12l6.5 6"/></svg>',
+  empty:'<svg viewBox="0 0 24 24" style="width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round"><path d="M4 7h16v12H4z"/><path d="M8 7V4h8v3"/><path d="M8 12h8"/></svg>'
+};
+const GLYPH = { tanfidh:'ت', contracts:'ع', commercial:'ج', muqaran:'م', mirath:'و' };
+
 function grade(p) {
   if (p >= 90) return ['ممتاز', '#1f8a4c'];
   if (p >= 80) return ['جيد جدًا', '#2f8f5b'];
@@ -187,7 +200,7 @@ function render() {
 function shell(title, body, opts = {}) {
   app().innerHTML = `
   <div class="top">
-    ${opts.back ? `<button class="iconbtn" onclick="${opts.back}">→</button>` : `<div class="gem">ج</div>`}
+    ${opts.back ? `<button class="iconbtn" aria-label="رجوع" onclick="${opts.back}">${ICONS.back}</button>` : `<div class="mark">ج</div>`}
     <h1>${esc(title)}</h1><div class="sp"></div>
     ${opts.right || ''}
   </div>
@@ -195,12 +208,12 @@ function shell(title, body, opts = {}) {
   ${tabbar(opts.tab)}`;
 }
 function tabbar(active) {
-  const t = (k, ic, lb) => `<button class="${active === k ? 'on' : ''}" onclick="nav('${k}')"><span class="ii">${ic}</span>${lb}</button>`;
+  const t = (k, lb) => `<button class="${active === k ? 'on' : ''}" onclick="nav('${k}')">${ICONS[k]}<span>${lb}</span></button>`;
   return `<div class="tabbar">
-    ${t('home', '⌂', 'الرئيسية')}
-    ${t('results', '◷', 'نتائجي')}
-    ${t('settings', '⚙', 'الإعدادات')}
-    ${S.profile && S.profile.is_admin ? t('admin', '⛨', 'إدارة') : ''}
+    ${t('home', 'الرئيسية')}
+    ${t('results', 'نتائجي')}
+    ${t('settings', 'الإعدادات')}
+    ${S.profile && S.profile.is_admin ? t('admin', 'إدارة') : ''}
   </div>`;
 }
 function nav(k) {
@@ -212,20 +225,20 @@ function nav(k) {
 function renderAuth(mode = 'in', err = '', ok = '') {
   app().innerHTML = `
   <div class="auth">
-    <div class="logo"><div class="gem" style="width:44px;height:44px;font-size:22px;border-radius:13px">ج</div></div>
+    <div class="brand"><div class="gem">ج</div></div>
     <h1>جوهر</h1>
     <p class="s">اختبر نفسك في مواد الفرقة الرابعة — مجانًا للجميع</p>
-    <div class="card" style="padding:18px">
+    <div class="card panel">
       ${err ? `<div class="err">${esc(err)}</div>` : ''}
       ${ok ? `<div class="okmsg">${esc(ok)}</div>` : ''}
       <div class="field"><label>اسم المستخدم</label><input id="u" autocomplete="username" placeholder="مثال: ahmed_99"></div>
       <div class="field"><label>كلمة السر</label><input id="p" type="password" autocomplete="current-password" placeholder="٦ حروف على الأقل"></div>
       <button class="btn gold" id="go" style="margin-top:6px">${mode === 'in' ? 'دخول' : 'إنشاء الحساب'}</button>
-      <div style="text-align:center;margin-top:14px">
-        <button class="muted" id="sw">${mode === 'in' ? 'معندكش حساب؟ اعمل حساب جديد' : 'عندك حساب؟ سجّل دخول'}</button>
+      <div class="swap">
+        <button id="sw">${mode === 'in' ? 'معندكش حساب؟ اعمل حساب جديد' : 'عندك حساب؟ سجّل دخول'}</button>
       </div>
     </div>
-    <p class="muted" style="text-align:center;margin-top:18px;font-size:12.5px">الأسئلة والملفات متاحة بعد الدخول فقط.</p>
+    <p class="fine">الأسئلة والملفات متاحة بعد الدخول فقط · تطبيق مجاني بالكامل</p>
   </div>`;
   document.getElementById('sw').onclick = () => renderAuth(mode === 'in' ? 'up' : 'in');
   const submit = async () => {
@@ -254,23 +267,24 @@ async function renderHome() {
     const c = { easy: ts.filter(t => t.level === 'easy').length, medium: ts.filter(t => t.level === 'medium').length, hard: ts.filter(t => t.level === 'hard').length };
     return `<button class="subj" onclick="go('subject',{code:'${s.code}'})">
       <span class="bar" style="background:${s.color}"></span>
-      <span class="ic" style="background:${s.color}">${esc(s.short ? s.short.slice(0, 2) : '')}</span>
+      <span class="ic" style="background:linear-gradient(150deg,${s.color},${s.color}cc);box-shadow:0 6px 16px ${s.color}33">${GLYPH[s.code] || 'ج'}</span>
       <span class="tx"><span class="nm">${esc(s.name)}</span>
-      <span class="mt">${num(c.easy)} سهل · ${num(c.medium)} وسط · ${num(c.hard)} صعب</span></span>
-      <span class="badge">${num(ts.length)} اختبار</span>
+      <span class="mt"><span><b>${num(ts.length)}</b> اختبار</span><span>·</span><span>${num(c.easy)} سهل</span><span>${num(c.medium)} وسط</span><span>${num(c.hard)} صعب</span></span></span>
+      ${ICONS.chev}
     </button>`;
   }).join('');
   const body = `
-    <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px">
-      <div style="flex:1">
-        <div class="h2" style="margin:0">أهلًا، ${esc(name)}</div>
-        <div class="muted">اختار المادة وابدأ اختبر نفسك</div>
+    <div class="hello">
+      <div class="avatar">${esc((name || 'ط').slice(0, 1))}</div>
+      <div class="txt">
+        <div class="kicker">أهلًا بيك</div>
+        <div class="name">${esc(name)}</div>
       </div>
-      <button class="iconbtn" style="background:var(--card);color:var(--ink);border-color:var(--line);position:relative"
-        onclick="showNotices()">🔔${unseen ? `<span style="position:absolute;top:-4px;left:-4px;background:var(--bad);color:#fff;border-radius:99px;font-size:10px;padding:1px 5px">${num(unseen)}</span>` : ''}</button>
+      <button class="iconbtn" style="background:var(--surface);color:var(--ink2);border-color:var(--line)"
+        aria-label="الإشعارات" onclick="showNotices()">${ICONS.bell}${unseen ? `<span class="dot">${num(unseen)}</span>` : ''}</button>
     </div>
-    ${cards || '<div class="card" style="padding:16px">مفيش مواد متاحة دلوقتي.</div>'}
-    <div class="card" style="padding:14px;margin-top:14px">
+    ${cards || '<div class="empty"><div class="ei">'+ICONS.empty+'</div><div class="et">مفيش مواد متاحة</div><div class="muted">جرّب تحدّث الصفحة.</div></div>'}
+    <div class="card" style="padding:16px;margin-top:18px">
       <div class="h2" style="margin:0 0 6px;font-size:15px">إزاي تذاكر من هنا</div>
       <div class="muted">ابدأ بمستوى «سهل» (أسئلة جزء واحد من الكتاب)، وبعدها «وسط» (الكتاب كله)، وبعدها «صعب» (امتحان الإتمام ٥٠ سؤال). كل سؤال معاه شرح ورقم صفحة الكتاب.</div>
     </div>`;
@@ -280,12 +294,12 @@ function showNotices() {
   const items = S.notices.length ? S.notices.map(n => {
     store.set('jw_seen_' + n.id, true);
     return `<div class="row"><div style="flex:1"><b>${esc(n.title)}</b><div class="muted">${esc(n.body || '')}</div></div><div class="muted">${dt(n.created_at)}</div></div>`;
-  }).join('') : '<div class="row"><div class="muted">مفيش إشعارات جديدة.</div></div>';
+  }).join('') : '<div class="empty" style="padding:26px"><div class="et">مفيش إشعارات جديدة</div><div class="muted">هنبلغك أول ما ينزل اختبار أو حاجة جديدة.</div></div>';
   const d = document.createElement('div');
-  d.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:80;display:flex;align-items:flex-end';
-  d.innerHTML = `<div style="background:var(--card);width:100%;max-width:640px;margin:0 auto;border-radius:20px 20px 0 0;padding:16px 16px 26px;max-height:70vh;overflow:auto">
+  d.className = 'sheet-wrap';
+  d.innerHTML = `<div class="sheet">
     <div class="h2">الإشعارات</div>${items}
-    <button class="btn ghost" style="margin-top:12px" onclick="this.closest('div').parentElement.remove()">قفل</button></div>`;
+    <button class="btn ghost" style="margin-top:14px" onclick="this.closest('.sheet-wrap').remove()">قفل</button></div>`;
   d.onclick = e => { if (e.target === d) d.remove(); };
   document.body.appendChild(d);
 }
@@ -297,18 +311,19 @@ function renderSubject() {
   const tests = S.tests.filter(t => t.subject === s.code && t.level === lvl);
   const best = {};
   S.attempts.forEach(a => { if (a.test_id && (!best[a.test_id] || a.score > best[a.test_id])) best[a.test_id] = a.score; });
-  const list = tests.length ? tests.map(t => {
+  const list = tests.length ? tests.map((t, i) => {
     const b = best[t.id];
     return `<button class="test" onclick="startTest('${t.id}')">
+      <span class="num">${num(i + 1)}</span>
       <div class="tt"><div class="t1">${esc(t.title)}</div>
-      <div class="t2">${num(t.n || '')}${t.n ? ' سؤال · ' : ''}${b != null ? 'أفضل درجة: ' + num(Math.round(b)) + ' من ١٠٠' : 'لسه محلتوش'}</div></div>
+      <div class="t2">${t.n ? num(t.n) + ' سؤال · ' : ''}${b != null ? 'أفضل درجة ' + num(Math.round(b)) + ' من ١٠٠' : 'لسه محلتوش'}</div></div>
       <div class="go">${b != null ? 'أعد' : 'ابدأ'}</div></button>`;
-  }).join('') : '<div class="card" style="padding:16px" class="muted">مفيش اختبارات في المستوى ده لسه.</div>';
+  }).join('') : '<div class="empty"><div class="ei">' + ICONS.empty + '</div><div class="et">مفيش اختبارات هنا لسه</div><div class="muted">جرّب مستوى تاني.</div></div>';
   const seg = ['easy', 'medium', 'hard'].map(k =>
     `<button class="${lvl === k ? 'on' : ''}" onclick="go('subject',{code:'${s.code}',level:'${k}'})">${LEVELS[k]}</button>`).join('');
   shell(s.name, `
     <div class="seg">${seg}</div>
-    <div class="muted" style="margin-bottom:12px">${lvl === 'easy' ? 'أسئلة كل جزء من الكتاب لوحده — ابدأ من هنا.' : lvl === 'medium' ? 'امتحانات على الكتاب كله.' : 'امتحان الإتمام: ٥٠ سؤال على المادة كاملة.'}</div>
+    <div class="muted" style="margin:-4px 2px 14px">${lvl === 'easy' ? 'أسئلة كل جزء من الكتاب لوحده — ابدأ من هنا.' : lvl === 'medium' ? 'امتحانات على الكتاب كله.' : 'امتحان الإتمام: ٥٠ سؤال على المادة كاملة.'}</div>
     ${list}`, { back: "go('home')", tab: 'home' });
   loadCounts(s.code, tests);
 }
@@ -341,15 +356,16 @@ function renderTest() {
   const q = r.qs[r.i];
   const done = r.answers.filter(a => a != null).length;
   const pct = Math.round(done / r.qs.length * 100);
+  const LTR = ['أ', 'ب', 'ج', 'د', 'هـ'];
   const opts = q.options.map((o, k) =>
-    `<button class="opt" data-k="${k}" onclick="pick(${k})"><span class="k">${num(k + 1)}</span><span>${esc(o)}</span></button>`).join('');
+    `<button class="opt" data-k="${k}" onclick="pick(${k})"><span class="k">${LTR[k] || num(k + 1)}</span><span>${esc(o)}</span></button>`).join('');
   shell(r.test.title, `
     <div class="qwrap">
-      <div class="qmeta"><span class="muted">${num(r.i + 1)} من ${num(r.qs.length)}</span><div class="prog"><i style="width:${pct}%"></i></div></div>
+      <div class="qmeta"><span class="qcount">${num(r.i + 1)} / ${num(r.qs.length)}</span><div class="prog"><i style="width:${pct}%"></i></div></div>
       <div class="qtext">${esc(q.q)}</div>
       <div id="opts">${opts}</div>
       <div class="hintbar">
-        <button onclick="showHint()" id="hintbtn">💡 تلميح (${num(r.hints)})</button>
+        <button onclick="showHint()" id="hintbtn">تلميح (${num(r.hints)})</button>
       </div>
       <div id="hintbox"></div>
       <div id="exp"></div>
@@ -371,7 +387,7 @@ function pick(k) {
   const ok = k === q.answer;
   document.getElementById('exp').innerHTML = `
     <div class="exp">
-      <div style="font-weight:700;color:${ok ? 'var(--ok)' : 'var(--bad)'};margin-bottom:6px">${ok ? '✔ إجابة صحيحة' : '✘ الإجابة الصحيحة: ' + esc(q.options[q.answer])}</div>
+      <div class="verdict" style="color:${ok ? 'var(--ok)' : 'var(--bad)'}">${ok ? 'إجابة صحيحة' : 'الإجابة الصحيحة: ' + esc(q.options[q.answer])}</div>
       <div>${esc(q.explain || '')}</div>
       ${q.page ? `<div class="pg">الكتاب ص ${esc(q.page)}</div>` : ''}
     </div>`;
@@ -383,8 +399,8 @@ function showHint() {
   const q = r.qs[r.i];
   if (!q.hint) return toast('مفيش تلميح للسؤال ده.');
   r.hints--; r.hintShown = true;
-  document.getElementById('hintbox').innerHTML = `<div class="hintbox">💡 ${esc(q.hint)}</div>`;
-  document.getElementById('hintbtn').textContent = '💡 تلميح (' + num(r.hints) + ')';
+  document.getElementById('hintbox').innerHTML = `<div class="hintbox">${esc(q.hint)}</div>`;
+  document.getElementById('hintbtn').textContent = 'تلميح (' + num(r.hints) + ')';
 }
 function nextQ() {
   const r = RUN;
@@ -426,7 +442,14 @@ function renderResult() {
   }).join('');
   shell('النتيجة', `
     <div class="score">
-      <div class="n">${num(r.score)}</div>
+      <div class="ring">
+        <svg width="150" height="150" viewBox="0 0 150 150">
+          <circle cx="75" cy="75" r="64" fill="none" stroke="var(--line)" stroke-width="11"/>
+          <circle cx="75" cy="75" r="64" fill="none" stroke="${col}" stroke-width="11" stroke-linecap="round"
+            stroke-dasharray="${(2 * Math.PI * 64).toFixed(1)}" stroke-dashoffset="${(2 * Math.PI * 64 * (1 - r.score / 100)).toFixed(1)}"/>
+        </svg>
+        <div class="val" style="color:${col}">${num(r.score)}</div>
+      </div>
       <div class="d">${num(r.correct)} صح من ${num(r.total)} · ${num(Math.floor(r.seconds / 60))}:${String(r.seconds % 60).padStart(2, '0')} دقيقة</div>
       <div class="pill" style="background:${col}22;color:${col};border:1px solid ${col}55">${g}</div>
       <div class="muted" style="margin-top:12px">${endPhrase(r.score)}</div>
