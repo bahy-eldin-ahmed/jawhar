@@ -219,9 +219,8 @@ img,svg{max-width:100%;display:block}
 .rev .a.g{color:var(--ok);font-weight:600}
 
 /* tabs / rows */
-.tabs{display:flex;gap:7px;overflow-x:auto;padding:2px 0 8px;margin-bottom:12px;scrollbar-width:none}
-.tabs::-webkit-scrollbar{display:none}
-.tabs button{white-space:nowrap;padding:8px 15px;border-radius:999px;border:1px solid var(--line);
+.tabs{display:flex;flex-wrap:wrap;gap:7px;padding:2px 0 8px;margin-bottom:12px}
+.tabs button{white-space:nowrap;padding:8px 13px;border-radius:999px;border:1px solid var(--line);
   font-size:12.5px;font-weight:700;color:var(--muted);background:var(--surface)}
 .tabs button.on{background:var(--brand);color:#fff;border-color:var(--brand)}
 .row{display:flex;align-items:center;gap:10px;padding:13px 14px;border-bottom:1px solid var(--line2);font-size:13.5px}
@@ -269,6 +268,6 @@ img,svg{max-width:100%;display:block}
 </head>
 <body>
 <div id="app"></div>
-<script src="app.js?v=6"></script>
+<script src="app.js?v=7"></script>
 </body>
 </html>
