@@ -269,7 +269,7 @@ async function renderHome() {
       <span class="bar" style="background:${s.color}"></span>
       <span class="ic" style="background:linear-gradient(150deg,${s.color},${s.color}cc);box-shadow:0 6px 16px ${s.color}33">${GLYPH[s.code] || 'ج'}</span>
       <span class="tx"><span class="nm">${esc(s.name)}</span>
-      <span class="mt"><span><b>${num(ts.length)}</b> اختبار</span><span>·</span><span>${num(c.easy)} سهل</span><span>${num(c.medium)} وسط</span><span>${num(c.hard)} صعب</span></span></span>
+      <span class="mt"><b>${num(ts.length)}</b> اختبار · سهل ${num(c.easy)} · وسط ${num(c.medium)} · صعب ${num(c.hard)}</span></span>
       ${ICONS.chev}
     </button>`;
   }).join('');
@@ -385,6 +385,8 @@ function pick(k) {
   opts[q.answer].classList.add('right');
   if (k !== q.answer) opts[k].classList.add('wrong');
   const ok = k === q.answer;
+  const bar = document.querySelector('.prog i');
+  if (bar) bar.style.width = Math.round((r.i + 1) / r.qs.length * 100) + '%';
   document.getElementById('exp').innerHTML = `
     <div class="exp">
       <div class="verdict" style="color:${ok ? 'var(--ok)' : 'var(--bad)'}">${ok ? 'إجابة صحيحة' : 'الإجابة الصحيحة: ' + esc(q.options[q.answer])}</div>
@@ -450,7 +452,7 @@ function renderResult() {
         </svg>
         <div class="val" style="color:${col}">${num(r.score)}</div>
       </div>
-      <div class="d">${num(r.correct)} صح من ${num(r.total)} · ${num(Math.floor(r.seconds / 60))}:${String(r.seconds % 60).padStart(2, '0')} دقيقة</div>
+      <div class="d">${num(r.correct)} صح من ${num(r.total)} · ${r.seconds < 60 ? num(r.seconds) + ' ثانية' : num(Math.round(r.seconds / 60)) + ' دقيقة'}</div>
       <div class="pill" style="background:${col}22;color:${col};border:1px solid ${col}55">${g}</div>
       <div class="muted" style="margin-top:12px">${endPhrase(r.score)}</div>
     </div>
