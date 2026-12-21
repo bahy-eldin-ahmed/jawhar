@@ -126,7 +126,7 @@ async function loadContent(force) {
 }
 async function loadQuestions(testId) {
   if (S.qcache[testId]) return S.qcache[testId];
-  const qs = await rest('/questions?select=*&test_id=eq.' + encodeURIComponent(testId) + '&order=ord');
+  const qs = await api('/rest/v1/rpc/quiz_questions', { method: 'POST', body: JSON.stringify({ p_test: testId }) });
   S.qcache[testId] = qs || [];
   return S.qcache[testId];
 }
@@ -350,7 +350,7 @@ async function startTest(id) {
   try {
     const qs = await loadQuestions(id);
     if (!qs.length) { toast('الاختبار ده لسه فاضي.'); return go('subject', { code: t.subject }); }
-    RUN = { test: t, qs, i: 0, answers: [], hints: 3, hintShown: false, started: Date.now(), locked: false };
+    RUN = { test: t, qs, i: 0, answers: [], flags: [], hints: 3, hintShown: false, started: Date.now(), locked: false };
     S.screen = { name: 'test' };
     renderTest();
   } catch (e) { toast(e.message); }
@@ -380,22 +380,27 @@ function renderTest() {
     </div>`, { back: "askExit()" });
   r.locked = false; r.hintShown = false;
 }
-function pick(k) {
+async function pick(k) {
   const r = RUN; if (!r || r.locked) return;
   const q = r.qs[r.i];
   r.locked = true; r.answers[r.i] = k;
   const opts = document.querySelectorAll('#opts .opt');
   opts.forEach(el => { el.disabled = true; });
-  opts[q.answer].classList.add('right');
-  if (k !== q.answer) opts[k].classList.add('wrong');
-  const ok = k === q.answer;
   const bar = document.querySelector('.prog i');
   if (bar) bar.style.width = Math.round((r.i + 1) / r.qs.length * 100) + '%';
+  let res = { ok: false, answer: -1, explain: '', page: null };
+  try {
+    res = await api('/rest/v1/rpc/check_answer', { method: 'POST', body: JSON.stringify({ p_test: r.test.id, p_ord: q.ord, p_choice: k }) });
+  } catch (e) { toast(e.message); }
+  q.answer = res.answer; q.explain = res.explain; q.page = res.page; r.flags[r.i] = !!res.ok;
+  const fresh = document.querySelectorAll('#opts .opt');
+  if (res.answer >= 0 && fresh[res.answer]) fresh[res.answer].classList.add('right');
+  if (!res.ok && fresh[k]) fresh[k].classList.add('wrong');
   document.getElementById('exp').innerHTML = `
     <div class="exp">
-      <div class="verdict" style="color:${ok ? 'var(--ok)' : 'var(--bad)'}">${ok ? 'إجابة صحيحة' : 'الإجابة الصحيحة: ' + esc(q.options[q.answer])}</div>
-      <div>${esc(q.explain || '')}</div>
-      ${q.page ? `<div class="pg">الكتاب ص ${esc(q.page)}</div>` : ''}
+      <div class="verdict" style="color:${res.ok ? 'var(--ok)' : 'var(--bad)'}">${res.ok ? 'إجابة صحيحة' : 'الإجابة الصحيحة: ' + esc((q.options || [])[res.answer] || '')}</div>
+      <div>${esc(res.explain || '')}</div>
+      ${res.page ? `<div class="pg">الكتاب ص ${esc(res.page)}</div>` : ''}
     </div>`;
   document.getElementById('hintbtn').style.display = 'none';
   document.getElementById('next').disabled = false;
@@ -419,7 +424,7 @@ function askExit() {
 }
 async function finishTest() {
   const r = RUN;
-  const correct = r.answers.reduce((a, k, i) => a + (k === r.qs[i].answer ? 1 : 0), 0);
+  const correct = (r.flags || []).filter(Boolean).length;
   const total = r.qs.length;
   const score = Math.round(correct / total * 100);
   const seconds = Math.round((Date.now() - r.started) / 1000);
