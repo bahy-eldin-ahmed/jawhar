@@ -1,4 +1,4 @@
-const CACHE = 'jawhar-v4';
+const CACHE = 'jawhar-v9';
 const ASSETS = ['./', './index.html', './app.js', './manifest.json', './icon.svg'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).catch(() => {}));
@@ -22,4 +22,18 @@ self.addEventListener('fetch', e => {
 self.addEventListener('notificationclick', e => {
   e.notification.close();
   e.waitUntil(clients.openWindow('./'));
+});
+
+self.addEventListener('push', e => {
+  let d = { title: 'جوهر', body: 'لسه محلتش اختبار النهاردة؟', url: './' };
+  try { d = Object.assign(d, e.data ? e.data.json() : {}); } catch (x) {}
+  e.waitUntil(self.registration.showNotification(d.title, {
+    body: d.body,
+    icon: './icon.svg',
+    badge: './icon.svg',
+    dir: 'rtl',
+    lang: 'ar',
+    tag: 'jawhar-remind',
+    data: { url: d.url || './' }
+  }));
 });
