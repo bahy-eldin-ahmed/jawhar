@@ -286,6 +286,7 @@ function renderAuth(mode = 'in', err = '', ok = '') {
       <div class="swap">
         <button id="sw">${mode === 'in' ? 'معندكش حساب؟ اعمل حساب جديد' : 'عندك حساب؟ سجّل دخول'}</button>
       </div>
+      <div class="muted" style="margin-top:14px;font-size:12px;line-height:1.8">التطبيق بيسجل نشاط الاستخدام (فتح التطبيق والمواد والامتحانات) عشان نعرف إيه اللي بيتذاكر. الأرقام دي بتظهر لإدارة التطبيق بس، ومحدش غير الإدارة بيشوفها.</div>
     </div>
     ${nativeBridge() ? '' : `<div class="card" style="padding:14px;margin-top:12px">
       <div class="muted" style="font-size:12px;line-height:1.7;margin-bottom:10px">التطبيق ده هو نفس نسخة الويب. لو أندرويد طلع تحذير عند التثبيت، اختار «تثبيت على أي حال».</div>
@@ -698,11 +699,20 @@ function trackOpen(kind, ref) {
   try {
     if (!S.session || !S.session.user) return;
     if (S.profile && S.profile.is_admin) return;
-    const day = new Date().toISOString().slice(0, 10);
+    const d = new Date();
+    const day = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
     const key = 'jw_op_' + kind + '_' + (ref || '') + '_' + day;
-    if (store.get(key, false)) return;
-    store.set(key, true);
-    rest('/opens', { method: 'POST', headers: { 'Prefer': 'return=minimal' }, body: JSON.stringify({ user_id: S.session.user.id, kind: kind, ref: ref || null }) }).catch(() => {});
+    const now = Date.now();
+    const cur = store.get(key, null);
+    if (cur && cur.id) {
+      if (cur.t && now - cur.t < 120000) return;
+      store.set(key, { id: cur.id, t: now });
+      rest('/opens?id=eq.' + cur.id, { method: 'PATCH', headers: { 'Prefer': 'return=minimal' }, body: JSON.stringify({ last_at: new Date(now).toISOString() }) }).catch(() => {});
+      return;
+    }
+    rest('/opens', { method: 'POST', headers: { 'Prefer': 'return=representation' }, body: JSON.stringify({ user_id: S.session.user.id, kind: kind, ref: ref || null }) })
+      .then(rows => { const row = rows && rows[0]; if (row && row.id) store.set(key, { id: row.id, t: now }); })
+      .catch(() => {});
   } catch (e) {}
 }
 function dtt(iso) {
@@ -738,6 +748,7 @@ async function renderAdmin() {
       <div class="stat"><div class="v">${g(st.students)}</div><div class="l">طالب مسجل</div></div>
       <div class="stat"><div class="v">${g(st.new_today)}</div><div class="l">سجلوا النهاردة</div></div>
       <div class="stat"><div class="v">${g(st.new_week)}</div><div class="l">سجلوا الأسبوع ده</div></div>
+      <div class="stat"><div class="v">${g(st.opened_today)}</div><div class="l">فتحوا التطبيق النهاردة</div></div>
       <div class="stat"><div class="v">${g(st.active_24h)}</div><div class="l">فتحوا آخر ٢٤ ساعة</div></div>
       <div class="stat"><div class="v">${g(st.active_7d)}</div><div class="l">فتحوا آخر ٧ أيام</div></div>
       <div class="stat"><div class="v">${g(st.attempts)}</div><div class="l">محاولة امتحان</div></div>
