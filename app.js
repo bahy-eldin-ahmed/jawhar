@@ -98,6 +98,7 @@ function arErr(j) {
   return m || 'حصلت مشكلة، جرّب تاني.';
 }
 async function signOut() {
+  closeNotifAsk();
   S.session = null; S.profile = null; S.attempts = []; store.del('jw_session');
   S.screen = { name: 'auth' };
   render();
@@ -231,7 +232,7 @@ function toast(msg) {
 
 /* ---------- router ---------- */
 const app = () => document.getElementById('app');
-function go(name, params) { S.screen = Object.assign({ name }, params || {}); window.scrollTo(0, 0); render(); }
+function go(name, params) { closeNotifAsk(); S.screen = Object.assign({ name }, params || {}); window.scrollTo(0, 0); render(); }
 function render() {
   if (!S.session) return renderAuth();
   switch (S.screen.name) {
@@ -725,7 +726,7 @@ async function renderAdmin() {
   if (!S.profile || !S.profile.is_admin) return go('home');
   const tab = S.screen.tab || 'overview';
   shell('الإدارة', `<div class="loader"><div class="spin"></div></div>`, { tab: 'admin' });
-  try { await loadAdmin(false); } catch (e) { toast(e.message); }
+  try { await loadAdmin(true); } catch (e) { toast(e.message); }
   const d = S.adminData || { stats: {}, msgs: [], profs: [] };
   const st = d.stats || {};
   const tabs = [['overview', 'نظرة عامة'], ['students', 'الطلبة'], ['subjects', 'المواد'], ['tests', 'الاختبارات'], ['msgs', 'الرسائل'], ['add', 'إضافة اختبار']];
