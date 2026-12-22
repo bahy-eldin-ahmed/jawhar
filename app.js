@@ -117,12 +117,14 @@ async function loadProfile() {
 /* ---------- data ---------- */
 async function loadContent(force) {
   if (S.subjects.length && !force) return;
-  const [subs, tests] = await Promise.all([
+  const [subs, tests, exams] = await Promise.all([
     rest('/subjects?select=*&order=sort'),
-    rest('/tests?select=*&active=eq.true&order=subject,sort')
+    rest('/tests?select=*&active=eq.true&order=subject,sort'),
+    rest('/exams?select=*&order=starts_at')
   ]);
   S.subjects = subs || [];
   S.tests = tests || [];
+  S.exams = exams || [];
 }
 async function loadQuestions(testId) {
   if (S.qcache[testId]) return S.qcache[testId];
@@ -142,6 +144,30 @@ const AR = ['٠','١','٢','٣','٤','٥','٦','٧','٨','٩'];
 const num = n => String(n).replace(/[0-9]/g, d => AR[+d]);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const LEVELS = { easy: 'سهل', medium: 'وسط', hard: 'صعب' };
+function daysLeft(iso) {
+  const d = new Date(iso), now = new Date();
+  const a = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  const b = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  return Math.round((a - b) / 864e5);
+}
+function examWhen(iso) {
+  const n = daysLeft(iso);
+  if (n === 0) return 'النهاردة';
+  if (n === 1) return 'بكرة';
+  if (n > 1) return 'فاضل ' + num(n) + ' يوم';
+  return '';
+}
+function examLine(e) {
+  const d = new Date(e.starts_at);
+  const date = num(d.getDate()) + ' يناير';
+  const time = num(d.getHours()) + ':' + String(d.getMinutes()).padStart(2, '0');
+  return examWhen(e.starts_at) + ' · ' + date + ' الساعة ' + time;
+}
+function nextExam(code) {
+  const now = Date.now() - 3 * 3600e3;
+  const list = (S.exams || []).filter(e => new Date(e.starts_at).getTime() > now);
+  return code ? list.find(e => e.subject === code) : list[0];
+}
 
 const ICONS = {
   home:'<svg viewBox="0 0 24 24"><path d="M3.5 10.6 12 3.6l8.5 7"/><path d="M5.8 9.8V20.4h12.4V9.8"/></svg>',
@@ -283,6 +309,10 @@ async function renderHome() {
       <button class="iconbtn" style="background:var(--surface);color:var(--ink2);border-color:var(--line)"
         aria-label="الإشعارات" onclick="showNotices()">${ICONS.bell}${unseen ? `<span class="dot">${num(unseen)}</span>` : ''}</button>
     </div>
+    ${(() => { const e = nextExam(); return e ? `<button class="exam-card" onclick="go('subject',{code:'${e.subject}'})">
+      <span class="ex-ic"><svg viewBox="0 0 24 24" style="width:19px;height:19px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round"><circle cx="12" cy="12" r="8.4"/><path d="M12 7.6V12l3 1.9"/></svg></span>
+      <span class="ex-tx"><b>${esc(e.title)}</b><span>${examLine(e)}</span></span>
+      ${ICONS.chev}</button>` : ''; })()}
     ${cards || '<div class="empty"><div class="ei">'+ICONS.empty+'</div><div class="et">مفيش مواد متاحة</div><div class="muted">جرّب تحدّث الصفحة.</div></div>'}
     <div class="card" style="padding:16px;margin-top:18px">
       <div class="h2" style="margin:0 0 6px;font-size:15px">إزاي تذاكر من هنا</div>
@@ -323,6 +353,7 @@ function renderSubject() {
     `<button class="${lvl === k ? 'on' : ''}" onclick="go('subject',{code:'${s.code}',level:'${k}'})">${LEVELS[k]}</button>`).join('');
   shell(s.name, `
     <div class="seg">${seg}</div>
+    ${(() => { const e = nextExam(s.code); return e ? `<div class="exam-mini">${esc(e.title)}: ${examLine(e)}</div>` : ''; })()}
     <div class="muted" style="margin:-4px 2px 14px">${lvl === 'easy' ? 'أسئلة كل جزء من الكتاب لوحده — ابدأ من هنا.' : lvl === 'medium' ? 'امتحانات على الكتاب كله.' : 'امتحان الإتمام: ٥٠ سؤال على المادة كاملة.'}</div>
     ${list}`, { back: "go('home')", tab: 'home' });
   loadCounts(s.code, tests);
