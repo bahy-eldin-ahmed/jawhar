@@ -701,7 +701,7 @@ function trackOpen(kind, ref) {
     if (S.profile && S.profile.is_admin) return;
     const d = new Date();
     const day = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
-    const key = 'jw_op_' + kind + '_' + (ref || '') + '_' + day;
+    const key = 'jw_op_' + String(S.session.user.id).slice(0, 8) + '_' + kind + '_' + (ref || '') + '_' + day;
     const now = Date.now();
     const cur = store.get(key, null);
     if (cur && cur.id) {
