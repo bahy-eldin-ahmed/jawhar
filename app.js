@@ -351,11 +351,12 @@ async function notifAskYes() {
   closeNotifAsk();
   const n = nativeBridge();
   try {
+    let ok = true;
     if (n) n.setReminders(true);
-    else await subscribePush();
-    await rest('/profiles?id=eq.' + S.session.user.id, { method: 'PATCH', body: JSON.stringify({ remind: true, notif_asked: true }) });
-    if (S.profile) { S.profile.remind = true; S.profile.notif_asked = true; }
-    toast(n ? 'إشعارات الموبايل شغالة' : 'الإشعارات شغالة');
+    else ok = await subscribePush();
+    await rest('/profiles?id=eq.' + S.session.user.id, { method: 'PATCH', body: JSON.stringify({ remind: !!ok, notif_asked: true }) });
+    if (S.profile) { S.profile.remind = !!ok; S.profile.notif_asked = true; }
+    toast(ok ? (n ? 'إشعارات الموبايل شغالة' : 'الإشعارات شغالة') : 'المتصفح رفض الإشعارات، تقدر تشغلها من الإعدادات');
   } catch (e) { toast(e.message); }
 }
 async function notifAskNo() {
@@ -613,13 +614,14 @@ function b64ToBytes(s) {
   return Uint8Array.from([...b].map(c => c.charCodeAt(0)));
 }
 async function subscribePush() {
-  if (!('serviceWorker' in navigator) || !('PushManager' in window)) { toast('المتصفح ده مش بيدعم الإشعارات'); return; }
+  if (!('serviceWorker' in navigator) || !('PushManager' in window)) { toast('المتصفح ده مش بيدعم الإشعارات'); return false; }
   const perm = await Notification.requestPermission();
-  if (perm !== 'granted') { toast('المتصفح رفض الإشعارات'); return; }
+  if (perm !== 'granted') { toast('المتصفح رفض الإشعارات'); return false; }
   const reg = await navigator.serviceWorker.ready;
   let sub = await reg.pushManager.getSubscription();
   if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(VAPID) });
   await rest('/profiles?id=eq.' + S.session.user.id, { method: 'PATCH', body: JSON.stringify({ push_sub: sub.toJSON() }) });
+  return true;
 }
 async function unsubscribePush() {
   try {
