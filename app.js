@@ -312,6 +312,7 @@ function renderAuth(mode = 'in', err = '', ok = '') {
 async function renderHome() {
   shell('جوهر', `<div class="loader"><div class="spin"></div></div>`, { tab: 'home' });
   try { await loadContent(); await loadNotices(); } catch (e) { toast(e.message); }
+  trackOpen('app');
   const name = S.profile ? S.profile.username : '';
   const unseen = S.notices.filter(n => !store.get('jw_seen_' + n.id, false)).length;
   const cards = S.subjects.map(s => {
@@ -408,6 +409,7 @@ function showNotices() {
 /* ---------- subject ---------- */
 function renderSubject() {
   const s = S.subjects.find(x => x.code === S.screen.code) || { name: 'مادة', code: S.screen.code, color: '#0a3a38' };
+  trackOpen('subject', s.code);
   const lvl = S.screen.level || 'easy';
   const tests = S.tests.filter(t => t.subject === s.code && t.level === lvl);
   const best = {};
@@ -448,6 +450,7 @@ async function loadCounts(code, tests) {
 let RUN = null;
 async function startTest(id) {
   const t = S.tests.find(x => x.id === id);
+  trackOpen('test', id);
   shell(t ? t.title : 'اختبار', `<div class="loader"><div class="spin"></div></div>`, { back: `go('subject',{code:'${t ? t.subject : ''}'})` });
   try {
     const qs = await loadQuestions(id);
@@ -690,71 +693,105 @@ async function sendMsg() {
 }
 
 /* ---------- admin ---------- */
+function trackOpen(kind, ref) {
+  try {
+    if (!S.session || !S.session.user) return;
+    if (S.profile && S.profile.is_admin) return;
+    const day = new Date().toISOString().slice(0, 10);
+    const key = 'jw_op_' + kind + '_' + (ref || '') + '_' + day;
+    if (store.get(key, false)) return;
+    store.set(key, true);
+    rest('/opens', { method: 'POST', headers: { 'Prefer': 'return=minimal' }, body: JSON.stringify({ user_id: S.session.user.id, kind: kind, ref: ref || null }) }).catch(() => {});
+  } catch (e) {}
+}
+function dtt(iso) {
+  if (!iso) return '—';
+  const d = new Date(iso); const p = n => String(n).padStart(2, '0');
+  let h = d.getHours(); const ap = h >= 12 ? 'م' : 'ص'; h = h % 12; if (!h) h = 12;
+  return num(p(d.getDate()) + '/' + p(d.getMonth() + 1) + '/' + d.getFullYear()) + ' · ' + num(h + ':' + p(d.getMinutes())) + ' ' + ap;
+}
+async function loadAdmin(force) {
+  if (S.adminData && !force) return S.adminData;
+  const [stats, msgs, profs] = await Promise.all([
+    rest('/rpc/admin_stats', { method: 'POST', body: '{}' }),
+    rest('/messages?select=*&order=created_at.desc&limit=100'),
+    rest('/profiles?select=id,username')
+  ]);
+  S.adminData = { stats: stats || {}, msgs: msgs || [], profs: profs || [] };
+  return S.adminData;
+}
+function refreshAdmin() { S.adminData = null; renderAdmin(); }
 async function renderAdmin() {
   if (!S.profile || !S.profile.is_admin) return go('home');
   const tab = S.screen.tab || 'overview';
   shell('الإدارة', `<div class="loader"><div class="spin"></div></div>`, { tab: 'admin' });
-  try {
-    if (!S.adminData) {
-      const [profiles, attempts, msgs] = await Promise.all([
-        rest('/profiles?select=id,username,created_at,last_seen,is_admin&order=created_at.desc'),
-        rest('/attempts?select=user_id,test_id,subject,level,score,correct,total,created_at&order=created_at.desc&limit=500'),
-        rest('/messages?select=*&order=created_at.desc&limit=100')
-      ]);
-      S.adminData = { profiles: profiles || [], attempts: attempts || [], msgs: msgs || [] };
-    }
-  } catch (e) { toast(e.message); }
-  const d = S.adminData || { profiles: [], attempts: [], msgs: [] };
-  const tabs = [['overview', 'نظرة عامة'], ['students', 'الطلبة'], ['results', 'النتائج'], ['msgs', 'الرسائل'], ['add', 'إضافة اختبار']];
+  try { await loadAdmin(false); } catch (e) { toast(e.message); }
+  const d = S.adminData || { stats: {}, msgs: [], profs: [] };
+  const st = d.stats || {};
+  const tabs = [['overview', 'نظرة عامة'], ['students', 'الطلبة'], ['subjects', 'المواد'], ['tests', 'الاختبارات'], ['msgs', 'الرسائل'], ['add', 'إضافة اختبار']];
   const tabbarHtml = `<div class="tabs">${tabs.map(t => `<button class="${tab === t[0] ? 'on' : ''}" onclick="go('admin',{tab:'${t[0]}'})">${t[1]}</button>`).join('')}</div>`;
   let body = '';
   if (tab === 'overview') {
-    const today = new Date(); today.setHours(0, 0, 0, 0);
-    const activeToday = new Set(d.attempts.filter(a => new Date(a.created_at) >= today).map(a => a.user_id)).size;
-    const week = new Date(Date.now() - 7 * 864e5);
-    const activeWeek = new Set(d.attempts.filter(a => new Date(a.created_at) >= week).map(a => a.user_id)).size;
-    const avg = d.attempts.length ? Math.round(d.attempts.reduce((x, a) => x + a.score, 0) / d.attempts.length) : 0;
+    const g = (v) => v == null ? '—' : num(v);
     body = `<div class="grid2">
-      <div class="stat"><div class="v">${num(d.profiles.length)}</div><div class="l">طالب مسجل</div></div>
-      <div class="stat"><div class="v">${num(d.attempts.length)}</div><div class="l">محاولة</div></div>
-      <div class="stat"><div class="v">${num(activeToday)}</div><div class="l">حلّوا النهاردة</div></div>
-      <div class="stat"><div class="v">${num(avg)}</div><div class="l">متوسط الدرجات</div></div>
+      <div class="stat"><div class="v">${g(st.students)}</div><div class="l">طالب مسجل</div></div>
+      <div class="stat"><div class="v">${g(st.new_today)}</div><div class="l">سجلوا النهاردة</div></div>
+      <div class="stat"><div class="v">${g(st.new_week)}</div><div class="l">سجلوا الأسبوع ده</div></div>
+      <div class="stat"><div class="v">${g(st.active_24h)}</div><div class="l">فتحوا آخر ٢٤ ساعة</div></div>
+      <div class="stat"><div class="v">${g(st.active_7d)}</div><div class="l">فتحوا آخر ٧ أيام</div></div>
+      <div class="stat"><div class="v">${g(st.attempts)}</div><div class="l">محاولة امتحان</div></div>
     </div>
-    <div class="card" style="padding:14px;margin-top:12px"><b>نشاط آخر ٧ أيام</b><div class="muted">${num(activeWeek)} طالب حلّوا اختبار</div></div>
+    <div class="card" style="padding:14px;margin-top:12px"><b>متوسط الدرجات العام</b>
+      <div class="bignum" style="font-size:22px;margin-top:4px">${st.avg == null ? 'لسه مفيش نتائج' : num(st.avg) + ' من ١٠٠'}</div>
+      <div class="muted">محسوب من ${g(st.attempts)} محاولة مسجلة في الداتابيز</div></div>
+    <div class="card" style="padding:14px;margin-top:12px"><b>المحتوى</b>
+      <div class="muted" style="margin-top:4px">${g(st.tests)} اختبار · ${g(st.questions)} سؤال · ${g(st.exams)} امتحان في الجدول · ${g(st.messages)} رسالة</div></div>
+    <button class="btn ghost" style="margin-top:12px" onclick="refreshAdmin()">حدّث الأرقام</button>
     <div class="card" style="padding:14px;margin-top:12px"><b>إشعار جديد</b>
       <div class="field" style="margin-top:8px"><input id="nt" placeholder="عنوان الإشعار"></div>
       <div class="field"><input id="nb" placeholder="نص الإشعار (اختياري)"></div>
       <button class="btn" onclick="addNotice()">أرسل للكل</button></div>`;
   } else if (tab === 'students') {
-    const rows = d.profiles.map(p => {
-      const n = d.attempts.filter(a => a.user_id === p.id).length;
-      const last = p.last_seen ? dt(p.last_seen) : '—';
-      return `<div class="row"><div class="sp"><b>${esc(p.username)}</b>${p.is_admin ? ' <span class="badge">إدارة</span>' : ''}
-        <div class="muted">مسجل ${dt(p.created_at)} · آخر دخول ${last}</div></div>
-        <div class="muted">${num(n)} محاولة</div></div>`;
+    const sort = S.screen.sort || 'new';
+    const list = (st.students_list || []).slice();
+    const cmps = {
+      new: (a, b) => new Date(b.created_at) - new Date(a.created_at),
+      open: (a, b) => new Date(b.last_open || b.last_seen || 0) - new Date(a.last_open || a.last_seen || 0),
+      attempts: (a, b) => (b.attempts || 0) - (a.attempts || 0),
+      avg: (a, b) => (b.avg || 0) - (a.avg || 0)
+    };
+    list.sort(cmps[sort] || cmps.new);
+    const sorts = [['new', 'الأحدث تسجيلًا'], ['open', 'آخر فتح'], ['attempts', 'أكتر محاولات'], ['avg', 'أعلى متوسط']];
+    const sbar = `<div class="tabs" style="margin-bottom:10px">${sorts.map(s => `<button class="${sort === s[0] ? 'on' : ''}" onclick="go('admin',{tab:'students',sort:'${s[0]}'})">${s[1]}</button>`).join('')}</div>`;
+    const rows = list.map(p => `<div class="row"><div class="sp"><b>${esc(p.username)}</b>
+        <div class="muted">آخر فتح ${dtt(p.last_open || p.last_seen)}</div>
+        <div class="muted">مسجل ${dtt(p.created_at)} · ${num(p.subjects_opened || 0)} مادة · متوسط ${p.avg == null ? '—' : num(p.avg)}</div></div>
+        <div class="bignum">${num(p.attempts || 0)}</div></div>`).join('');
+    body = sbar + `<div class="muted" style="margin-bottom:8px">${num(list.length)} طالب — الرقم الكبير = عدد المحاولات</div>
+      <div class="card" style="overflow:hidden">${rows || '<div class="row"><div class="muted">مفيش طلبة.</div></div>'}</div>`;
+  } else if (tab === 'subjects') {
+    const rows = (st.subjects || []).map(s => `<div class="row"><div class="sp"><b>${esc(s.name)}</b>
+        <div class="muted">${num(s.opens || 0)} طالب فتحوا المادة · ${num(s.attempts || 0)} محاولة</div></div>
+        <div class="bignum">${s.avg == null ? '—' : num(s.avg)}</div></div>`).join('');
+    body = `<div class="muted" style="margin-bottom:8px">الرقم الكبير = متوسط الدرجات</div>
+      <div class="card" style="overflow:hidden">${rows || '<div class="row"><div class="muted">مفيش مواد.</div></div>'}</div>`;
+  } else if (tab === 'tests') {
+    const tests = st.test_stats || [];
+    const bySub = {};
+    tests.forEach(t => { (bySub[t.subject] = bySub[t.subject] || []).push(t); });
+    const subName = c => { const s = (st.subjects || []).find(x => x.code === c); return s ? s.name : c; };
+    const blocks = Object.keys(bySub).map(code => {
+      const rows = bySub[code].map(t => `<div class="row"><div class="sp">${esc(t.title)}
+          <div class="muted">${LEVELS[t.level] || t.level} · ${num(t.opens || 0)} فتح · ${num(t.attempts || 0)} محاولة</div></div>
+          <div class="bignum">${t.avg == null ? '—' : num(t.avg)}</div></div>`).join('');
+      return `<div class="h2">${esc(subName(code))}</div><div class="card" style="overflow:hidden;margin-bottom:14px">${rows}</div>`;
     }).join('');
-    body = `<div class="card" style="overflow:hidden">${rows || '<div class="row"><div class="muted">مفيش طلبة.</div></div>'}</div>`;
-  } else if (tab === 'results') {
-    const byTest = {};
-    d.attempts.forEach(a => { const k = a.test_id; (byTest[k] = byTest[k] || []).push(a); });
-    const rows = Object.keys(byTest).map(k => {
-      const list = byTest[k]; const t = S.tests.find(x => x.id === k);
-      const avg = Math.round(list.reduce((x, a) => x + a.score, 0) / list.length);
-      return `<div class="row"><div class="sp">${esc(t ? t.title : k)}<div class="muted">${num(list.length)} محاولة</div></div>
-        <div class="bignum">${num(avg)}</div></div>`;
-    }).join('');
-    const recent = d.attempts.slice(0, 30).map(a => {
-      const p = d.profiles.find(x => x.id === a.user_id);
-      const t = S.tests.find(x => x.id === a.test_id);
-      return `<div class="row"><div class="sp">${esc(p ? p.username : '—')}<div class="muted">${esc(t ? t.title : a.test_id)} · ${dt(a.created_at)}</div></div><div class="bignum">${num(Math.round(a.score))}</div></div>`;
-    }).join('');
-    body = `<div class="h2">المتوسطات لكل اختبار</div><div class="card" style="overflow:hidden;margin-bottom:14px">${rows || '<div class="row"><div class="muted">مفيش نتائج.</div></div>'}</div>
-      <div class="h2">آخر المحاولات</div><div class="card" style="overflow:hidden">${recent || ''}</div>`;
+    body = `<div class="muted" style="margin-bottom:10px">الرقم الكبير = متوسط الدرجات لكل اختبار</div>${blocks || '<div class="card" style="padding:16px"><div class="muted">مفيش اختبارات.</div></div>'}`;
   } else if (tab === 'msgs') {
-    const rows = d.msgs.map(m => {
-      const p = d.profiles.find(x => x.id === m.user_id);
+    const rows = (d.msgs || []).map(m => {
+      const pr = (d.profs || []).find(x => x.id === m.user_id);
       return `<div class="card" style="padding:12px 14px;margin-bottom:10px">
-        <div class="muted">${esc(p ? p.username : '—')} · ${dt(m.created_at)}</div>
+        <div class="muted">${esc(pr ? pr.username : '—')} · ${dtt(m.created_at)}</div>
         <div style="margin:6px 0">${esc(m.body)}</div>
         ${m.reply ? `<div class="okmsg" style="margin:0">ردك: ${esc(m.reply)}</div>` : `
         <div class="field" style="margin:6px 0"><input id="rp-${m.id}" placeholder="اكتب الرد"></div>
@@ -776,6 +813,7 @@ async function renderAdmin() {
   }
   shell('الإدارة', tabbarHtml + body, { tab: 'admin' });
 }
+
 async function addNotice() {
   const t = document.getElementById('nt').value.trim(); if (!t) return toast('اكتب عنوان.');
   const b = document.getElementById('nb').value.trim();
