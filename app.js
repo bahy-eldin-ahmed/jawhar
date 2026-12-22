@@ -286,6 +286,10 @@ function renderAuth(mode = 'in', err = '', ok = '') {
         <button id="sw">${mode === 'in' ? 'معندكش حساب؟ اعمل حساب جديد' : 'عندك حساب؟ سجّل دخول'}</button>
       </div>
     </div>
+    ${nativeBridge() ? '' : `<div class="card" style="padding:12px;margin-top:12px;display:flex;align-items:center;gap:10px">
+      <div style="flex:1"><b style="font-size:14px">نزّل التطبيق</b><div class="muted" style="font-size:12px;line-height:1.6">نفس نسخة الويب. لو أندرويد طلع تحذير عند التثبيت، اختار «تثبيت على أي حال».</div></div>
+      <a class="btn" href="jawhar.apk" download style="white-space:nowrap;text-decoration:none;display:inline-flex;align-items:center">نزّل التطبيق</a>
+    </div>`}
     <p class="fine">الأسئلة والملفات متاحة بعد الدخول فقط · تطبيق مجاني بالكامل</p>
   </div>`;
   document.getElementById('sw').onclick = () => renderAuth(mode === 'in' ? 'up' : 'in');
@@ -331,6 +335,10 @@ async function renderHome() {
       <button class="iconbtn" style="background:var(--surface);color:var(--ink2);border-color:var(--line)"
         aria-label="الإشعارات" onclick="showNotices()">${ICONS.bell}${unseen ? `<span class="dot">${num(unseen)}</span>` : ''}</button>
     </div>
+    ${nativeBridge() ? '' : `<div class="card" style="padding:14px;margin-bottom:12px;display:flex;align-items:center;gap:12px">
+      <div style="flex:1"><b>نزّل التطبيق</b><div class="muted" style="font-size:12.5px;line-height:1.6">نفس نسخة الويب على الموبايل. لو أندرويد طلع تحذير عند التثبيت، اختار «تثبيت على أي حال» — التحذير بيظهر لأن التطبيق مش من متجر جوجل.</div></div>
+      <a class="btn gold" href="jawhar.apk" download style="white-space:nowrap;text-decoration:none;display:inline-flex;align-items:center">نزّل التطبيق</a>
+    </div>`}
     ${(() => { const e = nextExam(); return e ? `<button class="exam-card" onclick="go('subject',{code:'${e.subject}'})">
       <span class="ex-ic"><svg viewBox="0 0 24 24" style="width:19px;height:19px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round"><circle cx="12" cy="12" r="8.4"/><path d="M12 7.6V12l3 1.9"/></svg></span>
       <span class="ex-tx"><b>${esc(e.title)}</b><span>${examLine(e)}</span></span>
