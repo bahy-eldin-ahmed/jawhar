@@ -524,11 +524,34 @@ function renderSettings() {
     </div>
     <button class="btn ghost" onclick="signOut()">تسجيل الخروج</button>`, { tab: 'settings' });
 }
+const VAPID = 'BP8pNT5dCOgRR7h02hd4IyVMw91bReFeNIHaVx24Scn2MmAoLLHKM625oQaN8Wv9LDVzFrKX37UILmWJ8dDljQY';
+function b64ToBytes(s) {
+  const pad = '='.repeat((4 - s.length % 4) % 4);
+  const b = atob((s + pad).replace(/-/g, '+').replace(/_/g, '/'));
+  return Uint8Array.from([...b].map(c => c.charCodeAt(0)));
+}
+async function subscribePush() {
+  if (!('serviceWorker' in navigator) || !('PushManager' in window)) { toast('المتصفح ده مش بيدعم الإشعارات'); return; }
+  const perm = await Notification.requestPermission();
+  if (perm !== 'granted') { toast('المتصفح رفض الإشعارات'); return; }
+  const reg = await navigator.serviceWorker.ready;
+  let sub = await reg.pushManager.getSubscription();
+  if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(VAPID) });
+  await rest('/profiles?id=eq.' + S.session.user.id, { method: 'PATCH', body: JSON.stringify({ push_sub: sub.toJSON() }) });
+}
+async function unsubscribePush() {
+  try {
+    const reg = await navigator.serviceWorker.ready;
+    const sub = await reg.pushManager.getSubscription();
+    if (sub) await sub.unsubscribe();
+  } catch (e) {}
+  await rest('/profiles?id=eq.' + S.session.user.id, { method: 'PATCH', body: JSON.stringify({ push_sub: null }) });
+}
 async function toggleRemind(v) {
   try {
     await rest('/profiles?id=eq.' + S.session.user.id, { method: 'PATCH', body: JSON.stringify({ remind: v }) });
     S.profile.remind = v;
-    if (v && 'Notification' in window && Notification.permission === 'default') Notification.requestPermission();
+    if (v) await subscribePush(); else await unsubscribePush();
     toast(v ? 'التنبيهات شغالة' : 'التنبيهات متوقفة');
   } catch (e) { toast(e.message); }
 }
