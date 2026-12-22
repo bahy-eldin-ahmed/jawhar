@@ -125,6 +125,16 @@ async function loadContent(force) {
   S.subjects = subs || [];
   S.tests = tests || [];
   S.exams = exams || [];
+  syncNativeExams();
+}
+function nativeBridge() { return window.JawharNative || null; }
+function appNotifOn() { const n = nativeBridge(); if (!n) return false; try { return !!n.remindersEnabled(); } catch (e) { return false; } }
+function syncNativeExams() {
+  const n = nativeBridge(); if (!n) return;
+  try {
+    const list = (S.exams || []).map(e => ({ t: e.title || e.subject, ms: new Date(e.starts_at).getTime() })).filter(x => x.ms > 0);
+    n.setExams(JSON.stringify(list));
+  } catch (e) {}
 }
 async function loadQuestions(testId) {
   if (S.qcache[testId]) return S.qcache[testId];
@@ -319,6 +329,41 @@ async function renderHome() {
       <div class="muted">ابدأ بمستوى «سهل» (أسئلة جزء واحد من الكتاب)، وبعدها «وسط» (الكتاب كله)، وبعدها «صعب» (امتحان الإتمام ٥٠ سؤال). كل سؤال معاه شرح ورقم صفحة الكتاب.</div>
     </div>`;
   shell('جوهر', body, { tab: 'home' });
+  maybeAskNotifications();
+}
+
+function maybeAskNotifications() {
+  if (!S.profile || S.profile.notif_asked) return;
+  if (document.getElementById('notifask')) return;
+  const d = document.createElement('div');
+  d.id = 'notifask';
+  d.style.cssText = 'position:fixed;inset:0;background:rgba(8,28,26,.45);display:flex;align-items:flex-end;justify-content:center;z-index:9999;padding:16px';
+  d.innerHTML = `<div style="background:#fff;border-radius:18px;padding:18px;max-width:420px;width:100%;box-shadow:0 18px 50px rgba(0,0,0,.25)">
+    <div style="font-weight:700;font-size:17px;margin-bottom:6px">تحب نشغل الإشعارات؟</div>
+    <div style="color:#4a5c5a;font-size:14px;line-height:1.7;margin-bottom:14px">نفتكرك بالمذاكرة، وننبهك قبل الامتحان بـ٧ و٣ ويوم. تقدر تقفلها في أي وقت من الإعدادات.</div>
+    <button class="btn" style="width:100%;margin-bottom:8px" onclick="notifAskYes()">شغّلها</button>
+    <button class="btn ghost" style="width:100%" onclick="notifAskNo()">مش دلوقتي</button>
+  </div>`;
+  document.body.appendChild(d);
+}
+function closeNotifAsk() { const d = document.getElementById('notifask'); if (d) d.remove(); }
+async function notifAskYes() {
+  closeNotifAsk();
+  const n = nativeBridge();
+  try {
+    if (n) n.setReminders(true);
+    else await subscribePush();
+    await rest('/profiles?id=eq.' + S.session.user.id, { method: 'PATCH', body: JSON.stringify({ remind: true, notif_asked: true }) });
+    if (S.profile) { S.profile.remind = true; S.profile.notif_asked = true; }
+    toast(n ? 'إشعارات الموبايل شغالة' : 'الإشعارات شغالة');
+  } catch (e) { toast(e.message); }
+}
+async function notifAskNo() {
+  closeNotifAsk();
+  try {
+    await rest('/profiles?id=eq.' + S.session.user.id, { method: 'PATCH', body: JSON.stringify({ notif_asked: true }) });
+    if (S.profile) S.profile.notif_asked = true;
+  } catch (e) {}
 }
 function showNotices() {
   const items = S.notices.length ? S.notices.map(n => {
@@ -548,6 +593,12 @@ function renderSettings() {
         <input type="checkbox" id="remind" ${p.remind !== false ? 'checked' : ''} style="width:22px;height:22px" onchange="toggleRemind(this.checked)">
       </div>
     </div>
+    ${nativeBridge() ? `<div class="card" style="padding:16px;margin-bottom:12px">
+      <div style="display:flex;align-items:center;gap:10px">
+        <div style="flex:1"><b>إشعارات الموبايل</b><div class="muted">تذكير يومي بالمذاكرة + «امتحانك قرب» جوه التطبيق</div></div>
+        <input type="checkbox" id="appnotif" ${appNotifOn() ? 'checked' : ''} style="width:22px;height:22px" onchange="toggleAppNotif(this.checked)">
+      </div>
+    </div>` : ''}
     <div class="card" style="padding:16px;margin-bottom:12px">
       <b>مشكلة أو اقتراح</b><div class="muted" style="margin-bottom:8px">اكتب رسالتك وهتوصل لصاحب التطبيق.</div>
       <div class="field"><textarea id="msg" rows="3" placeholder="اكتب هنا..."></textarea></div>
@@ -579,12 +630,24 @@ async function unsubscribePush() {
   await rest('/profiles?id=eq.' + S.session.user.id, { method: 'PATCH', body: JSON.stringify({ push_sub: null }) });
 }
 async function toggleRemind(v) {
+  const n = nativeBridge();
+  if (n) {
+    try { n.showChromeNoticeJs(); } catch (e) {}
+    const cb = document.getElementById('remind');
+    if (cb) cb.checked = !(S.profile && S.profile.remind === false);
+    return;
+  }
   try {
     await rest('/profiles?id=eq.' + S.session.user.id, { method: 'PATCH', body: JSON.stringify({ remind: v }) });
     S.profile.remind = v;
     if (v) await subscribePush(); else await unsubscribePush();
     toast(v ? 'التنبيهات شغالة' : 'التنبيهات متوقفة');
   } catch (e) { toast(e.message); }
+}
+function toggleAppNotif(v) {
+  const n = nativeBridge(); if (!n) return;
+  try { n.setReminders(!!v); toast(v ? 'إشعارات الموبايل شغالة' : 'إشعارات الموبايل متوقفة'); }
+  catch (e) { toast('مش قادر أغير الإعداد ده.'); }
 }
 async function sendMsg() {
   const el = document.getElementById('msg');
