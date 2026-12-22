@@ -140,6 +140,13 @@ function syncNativeExams() {
     const list = (S.exams || []).map(e => ({ t: e.title || e.subject, ms: new Date(e.starts_at).getTime() })).filter(x => x.ms > 0);
     n.setExams(JSON.stringify(list));
   } catch (e) {}
+  // مفيش تنبيه مكرر: لو إشعارات التطبيق شغالة، نشيل اشتراك الويب بتاع نفس الحساب
+  try {
+    if (S.profile && S.profile.push_sub && n.remindersEnabled && n.remindersEnabled()) {
+      S.profile.push_sub = null;
+      rest('/profiles?id=eq.' + S.session.user.id, { method: 'PATCH', body: JSON.stringify({ push_sub: null }) }).catch(() => {});
+    }
+  } catch (e) {}
 }
 async function loadQuestions(testId) {
   if (S.qcache[testId]) return S.qcache[testId];
