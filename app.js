@@ -183,7 +183,34 @@ async function loadNotices() {
 
 /* ---------- helpers ---------- */
 const AR = ['٠','١','٢','٣','٤','٥','٦','٧','٨','٩'];
-const num = n => String(n).replace(/[0-9]/g, d => AR[+d]);
+const num = n => String(n);
+/* كل الأرقام تظهر إنجليزي (123) — تحويل أي أرقام عربية جاية من المحتوى نفسه */
+const AR2L = { '٠':'0','١':'1','٢':'2','٣':'3','٤':'4','٥':'5','٦':'6','٧':'7','٨':'8','٩':'9','۰':'0','۱':'1','۲':'2','۳':'3','۴':'4','۵':'5','۶':'6','۷':'7','۸':'8','۹':'9' };
+const AR_DIGITS = /[\u0660-\u0669\u06F0-\u06F9]/;
+const AR_DIGITS_G = /[\u0660-\u0669\u06F0-\u06F9]/g;
+function fixDigitsText(node) {
+  const t = node && node.nodeValue;
+  if (!t || !AR_DIGITS.test(t)) return;
+  const out = t.replace(AR_DIGITS_G, c => AR2L[c] || c);
+  if (out !== t) node.nodeValue = out;
+}
+function watchDigits() {
+  const run = root => {
+    if (!root) return;
+    if (root.nodeType === 3) return fixDigitsText(root);
+    if (root.nodeType !== 1) return;
+    const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null);
+    while (w.nextNode()) fixDigitsText(w.currentNode);
+  };
+  run(document.body);
+  new MutationObserver(muts => {
+    for (const m of muts) {
+      if (m.type === 'characterData') fixDigitsText(m.target);
+      else if (m.addedNodes) m.addedNodes.forEach(run);
+    }
+  }).observe(document.body, { subtree: true, childList: true, characterData: true });
+}
+if (document.body) watchDigits(); else document.addEventListener('DOMContentLoaded', watchDigits);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const LEVELS = { easy: 'سهل', medium: 'وسط', hard: 'صعب' };
 function daysLeft(iso) {
