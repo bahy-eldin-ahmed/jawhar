@@ -194,6 +194,10 @@ function fixDigitsText(node) {
   const out = t.replace(AR_DIGITS_G, c => AR2L[c] || c);
   if (out !== t) node.nodeValue = out;
 }
+function fixDigitsAttr(el) {
+  const v = el.getAttribute('placeholder');
+  if (v && AR_DIGITS.test(v)) el.setAttribute('placeholder', v.replace(AR_DIGITS_G, c => AR2L[c] || c));
+}
 function watchDigits() {
   const run = root => {
     if (!root) return;
@@ -201,6 +205,8 @@ function watchDigits() {
     if (root.nodeType !== 1) return;
     const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null);
     while (w.nextNode()) fixDigitsText(w.currentNode);
+    if (root.matches && root.matches('[placeholder]')) fixDigitsAttr(root);
+    if (root.querySelectorAll) root.querySelectorAll('[placeholder]').forEach(fixDigitsAttr);
   };
   run(document.body);
   new MutationObserver(muts => {
