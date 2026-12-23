@@ -762,12 +762,35 @@ async function loadAdmin(force) {
   return S.adminData;
 }
 function refreshAdmin() { S.adminData = null; renderAdmin(); }
+function peopleBlock(list) {
+  list = list || [];
+  const opened = list.filter(p => p.last_open).length;
+  const solved = list.filter(p => (p.attempts || []).length).length;
+  const rows = list.map(p => {
+    const at = p.attempts || [];
+    const best = at.length ? Math.max.apply(null, at.map(a => a.score)) : null;
+    const ah = at.map(a => `<div class="muted" style="font-size:12px">${dtt(a.created_at)} — ${num(Math.round(a.score))} (${num(a.correct)} من ${num(a.total)})</div>`).join('');
+    return `<div class="row"><div class="sp"><b>${esc(p.username)}</b>
+      <div class="muted">آخر فتح ${p.last_open ? dtt(p.last_open) : 'لسه مفتحوش'}</div>
+      ${ah || '<div class="muted" style="font-size:12px">محلش الاختبار ده</div>'}</div>
+      <div class="bignum">${best == null ? '—' : num(Math.round(best))}</div></div>`;
+  }).join('');
+  return `<div class="muted" style="margin:8px 2px 6px">${num(opened)} فتحوا · ${num(solved)} حلّوا · ${num(Math.max(list.length - opened, 0))} لسه مفتحوش — الرقم الكبير = أعلى درجة</div>
+    <div class="card" style="overflow:hidden;margin-bottom:14px">${rows || '<div class="row"><div class="muted">مفيش طلبة.</div></div>'}</div>`;
+}
 async function renderAdmin() {
   if (!S.profile || !S.profile.is_admin) return go('home');
   const tab = S.screen.tab || 'overview';
   shell('الإدارة', `<div class="loader"><div class="spin"></div></div>`, { tab: 'admin' });
   try { await loadAdmin(true); } catch (e) { toast(e.message); }
   const d = S.adminData || { stats: {}, msgs: [], profs: [] };
+  const oKind = S.screen.open || null, oKey = S.screen.key || null;
+  let oData = null;
+  try {
+    if (oKind === 'test' && oKey) oData = await api('/rest/v1/rpc/admin_test_students', { method: 'POST', body: JSON.stringify({ p_test: oKey }) });
+    else if (oKind === 'subject' && oKey) oData = await api('/rest/v1/rpc/admin_subject_students', { method: 'POST', body: JSON.stringify({ p_subject: oKey }) });
+    else if (oKind === 'student' && oKey) oData = await api('/rest/v1/rpc/admin_student_attempts', { method: 'POST', body: JSON.stringify({ p_user: oKey }) });
+  } catch (e) { toast(e.message); }
   const st = d.stats || {};
   const tabs = [['overview', 'نظرة عامة'], ['students', 'الطلبة'], ['subjects', 'المواد'], ['tests', 'الاختبارات'], ['msgs', 'الرسائل'], ['reports', 'البلاغات'], ['add', 'إضافة اختبار']];
   const tabbarHtml = `<div class="tabs">${tabs.map(t => `<button class="${tab === t[0] ? 'on' : ''}" onclick="go('admin',{tab:'${t[0]}'})">${t[1]}</button>`).join('')}</div>`;
@@ -805,16 +828,24 @@ async function renderAdmin() {
     list.sort(cmps[sort] || cmps.new);
     const sorts = [['new', 'الأحدث تسجيلًا'], ['open', 'آخر فتح'], ['attempts', 'أكتر محاولات'], ['avg', 'أعلى متوسط']];
     const sbar = `<div class="tabs" style="margin-bottom:10px">${sorts.map(s => `<button class="${sort === s[0] ? 'on' : ''}" onclick="go('admin',{tab:'students',sort:'${s[0]}'})">${s[1]}</button>`).join('')}</div>`;
-    const rows = list.map(p => `<div class="row"><div class="sp"><b>${esc(p.username)}</b>
+    const rows = list.map(p => `<div class="row" style="cursor:pointer" onclick="go('admin',{tab:'students',open:'student',key:'${p.id}'})"><div class="sp"><b>${esc(p.username)}</b>
         <div class="muted">آخر فتح ${dtt(p.last_open || p.last_seen)}</div>
         <div class="muted">مسجل ${dtt(p.created_at)} · ${num(p.subjects_opened || 0)} مادة · متوسط ${p.avg == null ? '—' : num(p.avg)}</div></div>
-        <div class="bignum">${num(p.attempts || 0)}</div></div>`).join('');
+        <div class="bignum">${num(p.attempts || 0)}</div></div>`
+      + (oKind === 'student' && oKey === p.id ? (function () {
+          const at = oData || [];
+          if (!at.length) return '<div class="muted" style="margin:6px 2px 12px">محلش أي امتحان لحد الآن.</div>';
+          return '<div class="muted" style="margin:8px 2px 6px">الامتحانات اللي حلّها (الأحدث الأول)</div><div class="card" style="overflow:hidden;margin-bottom:14px">'
+            + at.map(a => `<div class="row"><div class="sp">${esc(a.title)}<div class="muted">${esc(a.subject)} · ${LEVELS[a.level] || a.level} · ${dtt(a.created_at)}</div></div>
+              <div class="bignum">${num(Math.round(a.score))}</div></div>`).join('') + '</div>';
+        })() : '')).join('');
     body = sbar + `<div class="muted" style="margin-bottom:8px">${num(list.length)} طالب — الرقم الكبير = عدد المحاولات</div>
       <div class="card" style="overflow:hidden">${rows || '<div class="row"><div class="muted">مفيش طلبة.</div></div>'}</div>`;
   } else if (tab === 'subjects') {
-    const rows = (st.subjects || []).map(s => `<div class="row"><div class="sp"><b>${esc(s.name)}</b>
-        <div class="muted">${num(s.opens || 0)} طالب فتحوا المادة · ${num(s.attempts || 0)} محاولة</div></div>
-        <div class="bignum">${s.avg == null ? '—' : num(s.avg)}</div></div>`).join('');
+    const rows = (st.subjects || []).map(s => `<div class="row" style="cursor:pointer" onclick="go('admin',{tab:'subjects',open:'subject',key:'${s.code}'})"><div class="sp"><b>${esc(s.name)}</b>
+        <div class="muted">${num(s.opens || 0)} طالب فتحوا المادة · ${num(s.attempts || 0)} محاولة · دوس تشوف مين</div></div>
+        <div class="bignum">${s.avg == null ? '—' : num(s.avg)}</div></div>`
+      + (oKind === 'subject' && oKey === s.code ? peopleBlock(oData) : '')).join('');
     body = `<div class="muted" style="margin-bottom:8px">الرقم الكبير = متوسط الدرجات</div>
       <div class="card" style="overflow:hidden">${rows || '<div class="row"><div class="muted">مفيش مواد.</div></div>'}</div>`;
   } else if (tab === 'tests') {
@@ -823,9 +854,10 @@ async function renderAdmin() {
     tests.forEach(t => { (bySub[t.subject] = bySub[t.subject] || []).push(t); });
     const subName = c => { const s = (st.subjects || []).find(x => x.code === c); return s ? s.name : c; };
     const blocks = Object.keys(bySub).map(code => {
-      const rows = bySub[code].map(t => `<div class="row"><div class="sp">${esc(t.title)}
-          <div class="muted">${LEVELS[t.level] || t.level} · ${num(t.opens || 0)} فتح · ${num(t.attempts || 0)} محاولة</div></div>
-          <div class="bignum">${t.avg == null ? '—' : num(t.avg)}</div></div>`).join('');
+      const rows = bySub[code].map(t => `<div class="row" style="cursor:pointer" onclick="go('admin',{tab:'tests',open:'test',key:'${t.id}'})"><div class="sp">${esc(t.title)}
+          <div class="muted">${LEVELS[t.level] || t.level} · ${num(t.opens || 0)} فتح · ${num(t.attempts || 0)} محاولة · دوس تشوف مين</div></div>
+          <div class="bignum">${t.avg == null ? '—' : num(t.avg)}</div></div>`
+        + (oKind === 'test' && oKey === t.id ? peopleBlock(oData) : '')).join('');
       return `<div class="h2">${esc(subName(code))}</div><div class="card" style="overflow:hidden;margin-bottom:14px">${rows}</div>`;
     }).join('');
     body = `<div class="muted" style="margin-bottom:10px">الرقم الكبير = متوسط الدرجات لكل اختبار</div>${blocks || '<div class="card" style="padding:16px"><div class="muted">مفيش اختبارات.</div></div>'}`;
