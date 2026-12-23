@@ -847,7 +847,7 @@ async function renderAdmin() {
     S.adminReports = reps;
     const qids = reps.map(r => r.question_id).filter(Boolean);
     let qs = [];
-    if (qids.length) { try { qs = await rest('/questions?select=id,q,options,answer,explain,page,test_id,ord&id=in.(' + qids.join(',') + ')') || []; } catch (e) { qs = []; } }
+    if (qids.length) { try { qs = await api('/rest/v1/rpc/admin_report_questions', { method: 'POST', body: JSON.stringify({ p_ids: qids }) }) || []; } catch (e) { qs = []; toast('مش قادر أجيب نص السؤال: ' + e.message); } }
     const qById = {}; qs.forEach(q => qById[q.id] = q);
     const KINDS = { q: 'نص السؤال', answer: 'الإجابة الصح', explain: 'الشرح', page: 'رقم الصفحة' };
     const open = reps.filter(r => r.status === 'open').length;
@@ -983,7 +983,7 @@ async function finishReport(id, status, msg) {
 async function repFixAnswer(id, qid) {
   const sel = document.getElementById('rq-' + id); const k = parseInt(sel.value, 10);
   try {
-    await rest('/questions?id=eq.' + qid, { method: 'PATCH', headers: { 'Prefer': 'return=minimal' }, body: JSON.stringify({ answer: k }) });
+    await api('/rest/v1/rpc/admin_fix_answer', { method: 'POST', body: JSON.stringify({ p_qid: qid, p_answer: k }) });
     await finishReport(id, 'fixed', 'الإجابة اتصححت');
   } catch (e) { toast(e.message); }
 }
@@ -991,7 +991,7 @@ async function repFixExplain(id, qid) {
   const v = (document.getElementById('rx-' + id) || {}).value;
   if (!v || !v.trim()) return toast('اكتب الشرح.');
   try {
-    await rest('/questions?id=eq.' + qid, { method: 'PATCH', headers: { 'Prefer': 'return=minimal' }, body: JSON.stringify({ explain: v.trim() }) });
+    await api('/rest/v1/rpc/admin_fix_explain', { method: 'POST', body: JSON.stringify({ p_qid: qid, p_explain: v.trim() }) });
     await finishReport(id, 'fixed', 'الشرح اتعدّل');
   } catch (e) { toast(e.message); }
 }
