@@ -279,8 +279,8 @@ img,svg{max-width:100%;display:block}
 .rpbtn{font-size:12px;font-weight:700;color:var(--mut);background:transparent;border:1px solid var(--line);border-radius:999px;padding:6px 12px}
 .rpbtn:active{background:var(--line)}
 .rstat{font-size:12px;color:var(--gold);font-weight:700}
-.rpmask{position:fixed;inset:0;background:#0007;display:flex;align-items:flex-end;justify-content:center;z-index:9999;padding:0}
-.rpcard{background:var(--card);width:100%;max-width:560px;border-radius:18px 18px 0 0;padding:18px 16px 22px;max-height:88vh;overflow:auto}
+.rpmask{position:fixed;inset:0;background:rgba(6,20,18,.55);backdrop-filter:blur(2px);display:flex;align-items:flex-end;justify-content:center;z-index:9999;padding:0}
+.rpcard{background:var(--surface);box-shadow:var(--shadow-lg);width:100%;max-width:560px;border-radius:18px 18px 0 0;padding:18px 16px 22px;max-height:88vh;overflow:auto}
 .rpopt{display:flex;align-items:center;gap:10px;padding:12px 12px;border:1px solid var(--line);border-radius:12px;margin-bottom:8px;font-weight:600}
 .rpopt input{width:20px;height:20px}
 @media (min-width:620px){.rpmask{align-items:center}.rpcard{border-radius:18px}}
@@ -288,6 +288,6 @@ img,svg{max-width:100%;display:block}
 </head>
 <body>
 <div id="app"></div>
-<script src="app.js?v=24"></script>
+<script src="app.js?v=25"></script>
 </body>
 </html>
