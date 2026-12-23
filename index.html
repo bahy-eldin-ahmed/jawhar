@@ -284,10 +284,20 @@ img,svg{max-width:100%;display:block}
 .rpopt{display:flex;align-items:center;gap:10px;padding:12px 12px;border:1px solid var(--line);border-radius:12px;margin-bottom:8px;font-weight:600}
 .rpopt input{width:20px;height:20px}
 @media (min-width:620px){.rpmask{align-items:center}.rpcard{border-radius:18px}}
+.cd-card{background:linear-gradient(135deg,var(--brand),var(--brand2));color:#fff;border-radius:var(--r);padding:15px 15px 14px;margin:0 0 16px;box-shadow:var(--shadow);cursor:pointer}
+.cd-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:11px;flex-wrap:wrap}
+.cd-head b{font-size:14.5px;color:#fff}
+.cd-head span{font-size:11.5px;color:rgba(255,255,255,.75)}
+.cd-grid{display:flex;gap:7px}
+.cd-unit{flex:1;background:rgba(255,255,255,.13);border:1px solid rgba(255,255,255,.16);border-radius:13px;padding:9px 2px 7px;text-align:center;min-width:0}
+.cd-n{font-size:25px;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums;letter-spacing:.5px;color:#fff}
+.cd-l{font-size:10.5px;color:rgba(255,255,255,.78);margin-top:3px}
+.cd-started{flex:1;text-align:center;font-weight:800;font-size:17px;padding:14px 8px;background:rgba(255,255,255,.14);border-radius:13px}
+@media (max-width:360px){.cd-n{font-size:21px}.cd-l{font-size:10px}}
 </style>
 </head>
 <body>
 <div id="app"></div>
-<script src="app.js?v=28"></script>
+<script src="app.js?v=29"></script>
 </body>
 </html>
