@@ -828,11 +828,11 @@ async function renderAdmin() {
     list.sort(cmps[sort] || cmps.new);
     const sorts = [['new', 'الأحدث تسجيلًا'], ['open', 'آخر فتح'], ['attempts', 'أكتر محاولات'], ['avg', 'أعلى متوسط']];
     const sbar = `<div class="tabs" style="margin-bottom:10px">${sorts.map(s => `<button class="${sort === s[0] ? 'on' : ''}" onclick="go('admin',{tab:'students',sort:'${s[0]}'})">${s[1]}</button>`).join('')}</div>`;
-    const rows = list.map(p => `<div class="row" style="cursor:pointer" onclick="go('admin',{tab:'students',open:'student',key:'${p.id}'})"><div class="sp"><b>${esc(p.username)}</b>
+    const rows = list.map(p => `<div class="row" style="cursor:pointer" onclick="go('admin',{tab:'students',open:'student',key:'${esc(p.username)}'})"><div class="sp"><b>${esc(p.username)}</b>
         <div class="muted">آخر فتح ${dtt(p.last_open || p.last_seen)}</div>
         <div class="muted">مسجل ${dtt(p.created_at)} · ${num(p.subjects_opened || 0)} مادة · متوسط ${p.avg == null ? '—' : num(p.avg)}</div></div>
         <div class="bignum">${num(p.attempts || 0)}</div></div>`
-      + (oKind === 'student' && oKey === p.id ? (function () {
+      + (oKind === 'student' && oKey === p.username ? (function () {
           const at = oData || [];
           if (!at.length) return '<div class="muted" style="margin:6px 2px 12px">محلش أي امتحان لحد الآن.</div>';
           return '<div class="muted" style="margin:8px 2px 6px">الامتحانات اللي حلّها (الأحدث الأول)</div><div class="card" style="overflow:hidden;margin-bottom:14px">'
