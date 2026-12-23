@@ -4,7 +4,7 @@ const ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZ
 const MAIL_DOMAIN = '@jawhar.local';
 
 const S = {
-  session: null, profile: null, subjects: [], tests: [], qcache: {},
+  session: null, profile: null, subjects: [], tests: [], qcache: {}, qver: {},
   screen: {name: 'home'}, attempts: [], notices: [], adminData: null
 };
 
@@ -149,11 +149,20 @@ function syncNativeExams() {
     }
   } catch (e) {}
 }
-async function loadQuestions(testId) {
-  if (S.qcache[testId]) return S.qcache[testId];
+async function loadQuestions(testId, force) {
+  if (!force && S.qcache[testId] && S.qver[testId] != null) return S.qcache[testId];
+  const ver = await api('/rest/v1/rpc/bank_version', { method: 'POST', body: '{}' });
   const qs = await api('/rest/v1/rpc/quiz_questions', { method: 'POST', body: JSON.stringify({ p_test: testId }) });
   S.qcache[testId] = qs || [];
+  S.qver[testId] = ver;
   return S.qcache[testId];
+}
+function staleTest() {
+  const t = RUN && RUN.test;
+  RUN = null;
+  if (t) { S.qcache[t.id] = null; S.qver[t.id] = null; }
+  toast('الاختبار ده اتحدّث أثناء الحل، ابدأه تاني.');
+  if (t) go('subject', { code: t.subject, level: t.level }); else go('home');
 }
 async function loadAttempts() {
   S.attempts = await rest('/attempts?select=*&order=created_at.desc&limit=300') || [];
@@ -497,7 +506,8 @@ async function pick(k) {
   if (bar) bar.style.width = Math.round((r.i + 1) / r.qs.length * 100) + '%';
   let res = { ok: false, answer: -1, explain: '', page: null };
   try {
-    res = await api('/rest/v1/rpc/check_answer', { method: 'POST', body: JSON.stringify({ p_test: r.test.id, p_ord: q.ord, p_choice: k }) });
+    res = await api('/rest/v1/rpc/check_answer', { method: 'POST', body: JSON.stringify({ p_test: r.test.id, p_ord: q.ord, p_choice: k, p_ver: (S.qver[r.test.id] == null ? null : S.qver[r.test.id]) }) });
+    if (res && res.stale) { staleTest(); return; }
   } catch (e) { toast(e.message); }
   q.answer = res.answer; q.explain = res.explain; q.page = res.page; r.flags[r.i] = !!res.ok;
   const fresh = document.querySelectorAll('#opts .opt');
@@ -856,7 +866,7 @@ async function addTest() {
   try {
     await rest('/tests', { method: 'POST', headers: { 'Prefer': 'return=minimal' }, body: JSON.stringify({ id, subject, level, title, sort: 99, active: true }) });
     await rest('/questions', { method: 'POST', headers: { 'Prefer': 'return=minimal' }, body: JSON.stringify(qs.map((q, i) => ({ test_id: id, ord: i + 1, q: q.q, options: q.o, answer: q.k, explain: q.explain || null, hint: q.hint || null, page: q.page || null }))) });
-    S.tests = []; S.qcache = {}; S.adminData = null;
+    S.tests = []; S.qcache = {}; S.qver = {}; S.adminData = null;
     await loadContent(true);
     toast('الاختبار اتضاف وظهر للطلبة');
     go('admin', { tab: 'add' });
