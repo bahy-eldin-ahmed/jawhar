@@ -5,7 +5,7 @@ const MAIL_DOMAIN = '@jawhar.local';
 
 const S = {
   session: null, profile: null, subjects: [], tests: [], qcache: {}, qver: {},
-  screen: {name: 'home'}, attempts: [], notices: [], adminData: null
+  screen: {name: 'home'}, attempts: [], notices: [], adminData: null, reports: []
 };
 
 /* ---------- storage ---------- */
@@ -167,6 +167,16 @@ function staleTest() {
 async function loadAttempts() {
   S.attempts = await rest('/attempts?select=*&order=created_at.desc&limit=300') || [];
 }
+async function loadReports() {
+  try { S.reports = await rest('/reports?select=*&order=created_at.desc') || []; } catch (e) { S.reports = S.reports || []; }
+}
+function reportOf(qid) { return (S.reports || []).find(r => String(r.question_id) === String(qid)); }
+function reportStatus(qid) {
+  const r = reportOf(qid); if (!r) return '';
+  if (r.status === 'fixed') return 'بلاغك: اتصلح';
+  if (r.status === 'ok') return 'بلاغك: اتأكد إنه صح';
+  return 'بلاغك: قيد المراجعة';
+}
 async function loadNotices() {
   S.notices = await rest('/notices?select=*&order=created_at.desc&limit=20') || [];
 }
@@ -311,7 +321,7 @@ function renderAuth(mode = 'in', err = '', ok = '') {
     const btn = document.getElementById('go'); btn.disabled = true; btn.textContent = 'لحظة...';
     try {
       if (mode === 'in') await signIn(u, p); else await signUp(u, p);
-      await loadContent(true); await loadNotices();
+      await loadContent(true); await loadNotices(); await loadReports();
       go('home');
     } catch (e) { renderAuth(mode, e.message); }
   };
@@ -322,10 +332,10 @@ function renderAuth(mode = 'in', err = '', ok = '') {
 /* ---------- home ---------- */
 async function renderHome() {
   shell('جوهر', `<div class="loader"><div class="spin"></div></div>`, { tab: 'home' });
-  try { await loadContent(); await loadNotices(); } catch (e) { toast(e.message); }
+  try { await loadContent(); await loadNotices(); await loadReports(); } catch (e) { toast(e.message); }
   trackOpen('app');
   const name = S.profile ? S.profile.username : '';
-  const unseen = S.notices.filter(n => !store.get('jw_seen_' + n.id, false)).length;
+  const unseen = myNotices().filter(n => !store.get('jw_seen_' + n.id, false)).length;
   const cards = S.subjects.map(s => {
     const ts = S.tests.filter(t => t.subject === s.code);
     const c = { easy: ts.filter(t => t.level === 'easy').length, medium: ts.filter(t => t.level === 'medium').length, hard: ts.filter(t => t.level === 'hard').length };
@@ -403,8 +413,13 @@ async function notifAskNo() {
     if (S.profile) S.profile.notif_asked = true;
   } catch (e) {}
 }
+function myNotices() {
+  const uid = S.session && S.session.user ? S.session.user.id : null;
+  return (S.notices || []).filter(n => !n.user_id || n.user_id === uid);
+}
 function showNotices() {
-  const items = S.notices.length ? S.notices.map(n => {
+  const list = myNotices();
+  const items = list.length ? list.map(n => {
     store.set('jw_seen_' + n.id, true);
     return `<div class="row"><div style="flex:1"><b>${esc(n.title)}</b><div class="muted">${esc(n.body || '')}</div></div><div class="muted">${dt(n.created_at)}</div></div>`;
   }).join('') : '<div class="empty" style="padding:26px"><div class="et">مفيش إشعارات جديدة</div><div class="muted">هنبلغك أول ما ينزل اختبار أو حاجة جديدة.</div></div>';
@@ -486,7 +501,9 @@ function renderTest() {
       <div id="opts">${opts}</div>
       <div class="hintbar">
         <button onclick="showHint()" id="hintbtn">تلميح (${num(r.hints)})</button>
+        <button class="rpbtn" onclick="openReport('${r.test.id}',${q.ord},${r.answers[r.i] == null ? 'null' : r.answers[r.i]},${q.id || 'null'})">فيه غلط؟</button>
       </div>
+      <div id="rstat" class="rstat">${reportStatus(q.id || '')}</div>
       <div id="hintbox"></div>
       <div id="exp"></div>
     </div>
@@ -566,7 +583,10 @@ function renderResult() {
       <div class="a ${ok ? 'g' : 'b'}">إجابتك: ${mine == null ? '—' : esc(q.options[mine])} ${ok ? '✔' : '✘'}</div>
       ${ok ? '' : `<div class="a g">الصح: ${esc(q.options[q.answer])}</div>`}
       <div class="a muted" style="color:var(--mut)">${esc(q.explain || '')}</div>
-      ${q.page ? `<div class="pg" style="font-size:12px;color:var(--gold)">${pageLabel(q.page)}</div>` : ''}</div>`;
+      ${q.page ? `<div class="pg" style="font-size:12px;color:var(--gold)">${pageLabel(q.page)}</div>` : ''}
+      <div style="display:flex;align-items:center;gap:8px;margin-top:6px;flex-wrap:wrap">
+        <button class="rpbtn" onclick="openReport('${r.test.id}',${q.ord},${mine == null ? 'null' : mine},${q.id || 'null'})">فيه غلط؟</button>
+        <span class="rstat">${reportStatus(q.id || '')}</span></div></div>`;
   }).join('');
   shell('النتيجة', `
     <div class="score">
@@ -749,7 +769,7 @@ async function renderAdmin() {
   try { await loadAdmin(true); } catch (e) { toast(e.message); }
   const d = S.adminData || { stats: {}, msgs: [], profs: [] };
   const st = d.stats || {};
-  const tabs = [['overview', 'نظرة عامة'], ['students', 'الطلبة'], ['subjects', 'المواد'], ['tests', 'الاختبارات'], ['msgs', 'الرسائل'], ['add', 'إضافة اختبار']];
+  const tabs = [['overview', 'نظرة عامة'], ['students', 'الطلبة'], ['subjects', 'المواد'], ['tests', 'الاختبارات'], ['msgs', 'الرسائل'], ['reports', 'البلاغات'], ['add', 'إضافة اختبار']];
   const tabbarHtml = `<div class="tabs">${tabs.map(t => `<button class="${tab === t[0] ? 'on' : ''}" onclick="go('admin',{tab:'${t[0]}'})">${t[1]}</button>`).join('')}</div>`;
   let body = '';
   if (tab === 'overview') {
@@ -821,6 +841,49 @@ async function renderAdmin() {
       </div>`;
     }).join('');
     body = rows || '<div class="card" style="padding:16px"><div class="muted">مفيش رسائل.</div></div>';
+  } else if (tab === 'reports') {
+    let reps = [];
+    try { reps = await rest('/reports?select=*&order=created_at.desc&limit=200') || []; } catch (e) { reps = []; }
+    S.adminReports = reps;
+    const qids = reps.map(r => r.question_id).filter(Boolean);
+    let qs = [];
+    if (qids.length) { try { qs = await rest('/questions?select=id,q,options,answer,explain,page,test_id,ord&id=in.(' + qids.join(',') + ')') || []; } catch (e) { qs = []; } }
+    const qById = {}; qs.forEach(q => qById[q.id] = q);
+    const KINDS = { q: 'نص السؤال', answer: 'الإجابة الصح', explain: 'الشرح', page: 'رقم الصفحة' };
+    const open = reps.filter(r => r.status === 'open').length;
+    const cards = reps.map(r => {
+      const q = qById[r.question_id] || {};
+      const pr = (d.profs || []).find(x => x.id === r.user_id);
+      const LTR = ['أ', 'ب', 'ج', 'د', 'هـ'];
+      const opts = (q.options || []).map((o, k) => `<div style="padding:3px 0;${k === q.answer ? 'color:var(--ok);font-weight:700' : ''}">${LTR[k] || k + 1}) ${esc(o)}${k === q.answer ? ' ✔' : ''}</div>`).join('');
+      const chosenTxt = r.chosen == null ? '—' : (LTR[r.chosen] || r.chosen) + ') ' + esc((q.options || [])[r.chosen] || '');
+      const pill = r.status === 'fixed' ? '<span class="pill" style="background:#1b7f5f22;color:var(--ok);border:1px solid #1b7f5f55">اتصلح</span>'
+        : r.status === 'ok' ? '<span class="pill">اتأكد إنه صح</span>'
+        : '<span class="pill" style="background:#b8860b22;color:var(--gold);border:1px solid #b8860b55">قيد المراجعة</span>';
+      const actions = r.status === 'open' ? `
+        <div class="field" style="margin-top:8px"><label>صحح الإجابة الصح</label>
+          <div style="display:flex;gap:8px"><select id="rq-${r.id}" style="flex:1">${(q.options || []).map((o, k) => `<option value="${k}" ${k === q.answer ? 'selected' : ''}>${LTR[k] || k + 1}) ${esc(o)}</option>`).join('')}</select>
+          <button class="btn ghost" style="width:auto;padding:10px 14px" onclick="repFixAnswer(${r.id},${r.question_id})">صحح</button></div></div>
+        <div class="field"><label>عدّل الشرح</label>
+          <div style="display:flex;gap:8px"><textarea id="rx-${r.id}" rows="2" style="flex:1">${esc(q.explain || '')}</textarea>
+          <button class="btn ghost" style="width:auto;padding:10px 14px" onclick="repFixExplain(${r.id},${r.question_id})">حفظ</button></div></div>
+        <div class="field"><label>مفيش مشكلة (سبب اختياري)</label>
+          <div style="display:flex;gap:8px"><input id="rn-${r.id}" style="flex:1" placeholder="مثال: السؤال مطابق للكتاب ص ١٧">
+          <button class="btn ghost" style="width:auto;padding:10px 14px" onclick="repOk(${r.id})">مفيش مشكلة</button></div></div>`
+        : `<div class="muted" style="margin-top:6px">${esc(r.admin_note || '')}</div>`;
+      return `<div class="card" style="padding:14px;margin-bottom:12px">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+          <div class="muted">${esc(pr ? pr.username : '—')} · ${dtt(r.created_at)} · ${KINDS[r.kind] || r.kind}</div>${pill}</div>
+        <div class="qtext" style="font-size:15px;margin:8px 0">${esc(q.q || '(السؤال مش موجود)')}</div>
+        <div class="muted">الاختبار: ${esc(q.test_id || r.test_id || '')} · سؤال ${num(r.ord || 0)}</div>
+        <div style="margin:8px 0;font-size:14px">${opts}</div>
+        <div class="muted">إجابة الطالب: ${chosenTxt}</div>
+        <div class="muted" style="margin-top:4px">الشرح: ${esc(q.explain || '')}</div>
+        ${r.note ? `<div class="okmsg" style="margin-top:8px">ملاحظة الطالب: ${esc(r.note)}</div>` : ''}
+        ${actions}</div>`;
+    }).join('');
+    body = `<div class="muted" style="margin-bottom:10px">${num(open)} بلاغ مستني المراجعة من ${num(reps.length)}</div>`
+      + (cards || '<div class="card" style="padding:16px"><div class="muted">مفيش بلاغات.</div></div>');
   } else if (tab === 'add') {
     const opts = S.subjects.map(s => `<option value="${s.code}">${esc(s.name)}</option>`).join('');
     body = `<div class="card" style="padding:16px">
@@ -873,6 +936,70 @@ async function addTest() {
   } catch (e) { toast(e.message); }
 }
 
+/* ---------- reports ---------- */
+const RKINDS = [['q', 'نص السؤال'], ['answer', 'الإجابة الصح'], ['explain', 'الشرح'], ['page', 'رقم الصفحة']];
+function openReport(testId, ord, chosen, qid) {
+  if (!qid) return toast('مش عارف السؤال، جرّب تحديث الصفحة.');
+  const prev = reportOf(qid);
+  if (prev) return toast(prev.status === 'open' ? 'بلاغك على السؤال ده مستني المراجعة.' : 'بلاغك على السؤال ده اتجاوب: ' + (prev.status === 'fixed' ? 'اتصلح' : 'اتأكد إنه صح'));
+  closeReport();
+  const el = document.createElement('div');
+  el.className = 'rpmask'; el.id = 'rpmask';
+  el.innerHTML = `<div class="rpcard">
+    <div class="h2">فيه غلط في السؤال؟</div>
+    <div class="muted" style="margin-bottom:10px">اختار نوع المشكلة، ولو حابب اكتب ملاحظة. هنراجعه ونرد عليك.</div>
+    ${RKINDS.map((k, i) => `<label class="rpopt"><input type="radio" name="rkind" value="${k[0]}" ${i === 0 ? 'checked' : ''}> ${k[1]}</label>`).join('')}
+    <div class="field" style="margin-top:10px"><textarea id="rpnote" rows="3" placeholder="ملاحظة (اختياري)"></textarea></div>
+    <div class="grid2" style="margin-top:6px">
+      <button class="btn ghost" onclick="closeReport()">إلغاء</button>
+      <button class="btn" id="rpsend" onclick="submitReport('${testId}',${ord},${chosen == null ? 'null' : chosen},${qid})">أرسل البلاغ</button>
+    </div></div>`;
+  document.body.appendChild(el);
+}
+function closeReport() { const e = document.getElementById('rpmask'); if (e) e.remove(); }
+async function submitReport(testId, ord, chosen, qid) {
+  const kind = (document.querySelector('input[name="rkind"]:checked') || {}).value || 'q';
+  const note = (document.getElementById('rpnote') || {}).value || '';
+  const b = document.getElementById('rpsend'); if (b) { b.disabled = true; b.textContent = 'بيتبعت…'; }
+  try {
+    await rest('/reports', { method: 'POST', headers: { 'Prefer': 'return=minimal' }, body: JSON.stringify({ user_id: S.session.user.id, question_id: qid, test_id: testId, ord, kind, note: note.trim() || null, chosen }) });
+    S.reports.unshift({ question_id: qid, test_id: testId, ord, kind, note: note.trim() || null, chosen, status: 'open', created_at: new Date().toISOString() });
+    closeReport(); toast('تم، هنراجعه.');
+    const st = document.getElementById('rstat'); if (st) st.textContent = 'بلاغك: قيد المراجعة';
+  } catch (e) {
+    closeReport();
+    toast(/duplicate|unique/i.test(e.message) ? 'بلاغك على السؤال ده مستني المراجعة.' : e.message);
+  }
+}
+async function finishReport(id, status, msg) {
+  const r = (S.adminReports || []).find(x => x.id === id);
+  try {
+    await rest('/reports?id=eq.' + id, { method: 'PATCH', headers: { 'Prefer': 'return=minimal' }, body: JSON.stringify({ status, admin_note: msg, resolved_at: new Date().toISOString() }) });
+    if (r) await rest('/notices', { method: 'POST', headers: { 'Prefer': 'return=minimal' }, body: JSON.stringify({ title: 'بلاغك اتراجع', body: msg, kind: 'info', user_id: r.user_id }) });
+    toast('تم');
+    S.adminData = null; renderAdmin();
+  } catch (e) { toast(e.message); }
+}
+async function repFixAnswer(id, qid) {
+  const sel = document.getElementById('rq-' + id); const k = parseInt(sel.value, 10);
+  try {
+    await rest('/questions?id=eq.' + qid, { method: 'PATCH', headers: { 'Prefer': 'return=minimal' }, body: JSON.stringify({ answer: k }) });
+    await finishReport(id, 'fixed', 'الإجابة اتصححت');
+  } catch (e) { toast(e.message); }
+}
+async function repFixExplain(id, qid) {
+  const v = (document.getElementById('rx-' + id) || {}).value;
+  if (!v || !v.trim()) return toast('اكتب الشرح.');
+  try {
+    await rest('/questions?id=eq.' + qid, { method: 'PATCH', headers: { 'Prefer': 'return=minimal' }, body: JSON.stringify({ explain: v.trim() }) });
+    await finishReport(id, 'fixed', 'الشرح اتعدّل');
+  } catch (e) { toast(e.message); }
+}
+async function repOk(id) {
+  const v = (document.getElementById('rn-' + id) || {}).value || '';
+  await finishReport(id, 'ok', v.trim() || 'اتأكد إن السؤال صح');
+}
+
 /* ---------- boot ---------- */
 (async function boot() {
   const saved = store.get('jw_session', null);
@@ -880,7 +1007,7 @@ async function addTest() {
     S.session = saved;
     try {
       await loadProfile();
-      await loadContent(true); await loadNotices(); await loadAttempts();
+      await loadContent(true); await loadNotices(); await loadReports(); await loadAttempts(); await loadReports();
       S.screen = { name: 'home' };
     } catch (e) { S.session = null; store.del('jw_session'); }
   }
