@@ -211,6 +211,51 @@ function nextExam(code) {
   return code ? list.find(e => e.subject === code) : list[0];
 }
 
+let CDT = null, CD_CUR = null;
+const CD_GRACE = 30 * 60e3;
+function cdPick() {
+  const now = Date.now();
+  const list = (S.exams || []).map(e => ({ e, ms: new Date(e.starts_at).getTime() })).filter(x => x.ms > 0).sort((a, b) => a.ms - b.ms);
+  const cur = CD_CUR == null ? null : list.find(x => x.ms === CD_CUR);
+  if (cur && now < cur.ms + CD_GRACE) return cur;
+  const next = list.find(x => x.ms > now);
+  if (next) { CD_CUR = next.ms; return next; }
+  return null;
+}
+function stopCountdown() { if (CDT) { clearInterval(CDT); CDT = null; } }
+function startCountdown() {
+  stopCountdown();
+  if (!document.getElementById('cdgrid')) return;
+  const pad = v => num(String(v).padStart(2, '0'));
+  const tick = () => {
+    if (!document.getElementById('cdgrid')) return stopCountdown();
+    const pick = cdPick();
+    const head = document.getElementById('cdtitle'), when = document.getElementById('cdwhen');
+    const grid = document.getElementById('cdgrid');
+    if (!pick) {
+      if (head) head.textContent = 'مفيش امتحانات قادمة';
+      if (when) when.textContent = '';
+      if (grid) grid.innerHTML = '';
+      return;
+    }
+    if (head && head.textContent !== pick.e.title) { head.textContent = pick.e.title; if (when) when.textContent = examLine(pick.e); }
+    const ms = pick.ms - Date.now();
+    if (ms <= 0) { if (grid) grid.innerHTML = '<div class="cd-started">الامتحان بدأ</div>'; return; }
+    const tot = Math.floor(ms / 1000);
+    const d = Math.floor(tot / 86400), h = Math.floor((tot % 86400) / 3600), m = Math.floor((tot % 3600) / 60), sec = tot % 60;
+    const du = document.getElementById('cdunit-d');
+    if (du) du.style.display = d > 0 ? '' : 'none';
+    const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = pad(v); };
+    set('cd-d', d); set('cd-h', h); set('cd-m', m); set('cd-s', sec);
+  };
+  tick();
+  CDT = setInterval(tick, 1000);
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) stopCountdown();
+  else if (document.getElementById('cdgrid')) startCountdown();
+});
+
 const ICONS = {
   home:'<svg viewBox="0 0 24 24"><path d="M3.5 10.6 12 3.6l8.5 7"/><path d="M5.8 9.8V20.4h12.4V9.8"/></svg>',
   results:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.4"/><path d="M12 7.6V12l2.9 1.9"/></svg>',
@@ -362,16 +407,21 @@ async function renderHome() {
       <div class="muted" style="font-size:12.5px;line-height:1.7;margin-bottom:12px">نفس نسخة الويب على الموبايل. لو أندرويد طلع تحذير عند التثبيت، اختار «تثبيت على أي حال» — التحذير بيظهر لأن التطبيق مش من متجر جوجل.</div>
       <a class="btn gold" href="jawhar.apk" download style="text-decoration:none">نزّل التطبيق</a>
     </div>`}
-    ${(() => { const e = nextExam(); return e ? `<button class="exam-card" onclick="go('subject',{code:'${e.subject}'})">
-      <span class="ex-ic"><svg viewBox="0 0 24 24" style="width:19px;height:19px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round"><circle cx="12" cy="12" r="8.4"/><path d="M12 7.6V12l3 1.9"/></svg></span>
-      <span class="ex-tx"><b>${esc(e.title)}</b><span>${examLine(e)}</span></span>
-      ${ICONS.chev}</button>` : ''; })()}
+    ${(() => { const e = nextExam(); return e ? `<div class="cd-card" onclick="go('subject',{code:'${e.subject}'})">
+      <div class="cd-head"><b id="cdtitle">${esc(e.title)}</b><span id="cdwhen">${examLine(e)}</span></div>
+      <div class="cd-grid" id="cdgrid">
+        <div class="cd-unit" id="cdunit-d"><div class="cd-n" id="cd-d">٠٠</div><div class="cd-l">يوم</div></div>
+        <div class="cd-unit"><div class="cd-n" id="cd-h">٠٠</div><div class="cd-l">ساعة</div></div>
+        <div class="cd-unit"><div class="cd-n" id="cd-m">٠٠</div><div class="cd-l">دقيقة</div></div>
+        <div class="cd-unit"><div class="cd-n" id="cd-s">٠٠</div><div class="cd-l">ثانية</div></div>
+      </div></div>` : ''; })()}
     ${cards || '<div class="empty"><div class="ei">'+ICONS.empty+'</div><div class="et">مفيش مواد متاحة</div><div class="muted">جرّب تحدّث الصفحة.</div></div>'}
     <div class="card" style="padding:16px;margin-top:18px">
       <div class="h2" style="margin:0 0 6px;font-size:15px">إزاي تذاكر من هنا</div>
       <div class="muted">ابدأ بمستوى «سهل» (أسئلة جزء واحد من الكتاب)، وبعدها «وسط» (الكتاب كله)، وبعدها «صعب» (امتحان الإتمام ٥٠ سؤال). كل سؤال معاه شرح ورقم صفحة الكتاب.</div>
     </div>`;
   shell('جوهر', body, { tab: 'home' });
+  startCountdown();
   maybeAskNotifications();
 }
 
