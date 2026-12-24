@@ -387,7 +387,7 @@ function renderAuth(mode = 'in', err = '', ok = '') {
     </div>
     ${nativeBridge() ? '' : `<div class="card" style="padding:14px;margin-top:12px">
       <div class="muted" style="font-size:12px;line-height:1.7;margin-bottom:10px">التطبيق ده هو نفس نسخة الويب. لو أندرويد طلع تحذير عند التثبيت، اختار «تثبيت على أي حال».</div>
-      <a class="btn" href="jawhar.apk" download style="text-decoration:none">نزّل التطبيق</a>
+      <button class="btn" onclick="downloadApk()">نزّل التطبيق</button>
     </div>`}
     <p class="fine">الأسئلة والملفات متاحة بعد الدخول فقط · تطبيق مجاني بالكامل</p>
   </div>`;
@@ -438,7 +438,7 @@ async function renderHome() {
     ${nativeBridge() ? '' : `<div class="card" style="padding:16px;margin-bottom:12px">
       <div style="font-weight:700;margin-bottom:6px">نزّل التطبيق</div>
       <div class="muted" style="font-size:12.5px;line-height:1.7;margin-bottom:12px">نفس نسخة الويب على الموبايل. لو أندرويد طلع تحذير عند التثبيت، اختار «تثبيت على أي حال» — التحذير بيظهر لأن التطبيق مش من متجر جوجل.</div>
-      <a class="btn gold" href="jawhar.apk" download style="text-decoration:none">نزّل التطبيق</a>
+      <button class="btn gold" onclick="downloadApk()">نزّل التطبيق</button>
     </div>`}
     ${(() => { const e = nextExam(); return e ? `<div class="cd-card" onclick="go('subject',{code:'${e.subject}'})">
       <div class="cd-head"><b id="cdtitle">${esc(e.title)}</b><span id="cdwhen">${examLine(e)}</span></div>
@@ -636,9 +636,38 @@ function nextQ() {
   else finishTest();
 }
 function askExit() {
-  if (!confirm('هتخرج من الاختبار وتضيع الإجابات؟')) return;
-  RUN = null; go('subject', { code: S.screen.code || (RUN && RUN.test.subject) });
+  if (!RUN) return go('home');
+  if (document.getElementById('exitmask')) return;
+  const d = document.createElement('div');
+  d.className = 'rpmask'; d.id = 'exitmask';
+  d.innerHTML = `<div class="rpcard"><div class="h2">تخرج من الاختبار؟</div>
+    <div class="muted" style="margin-bottom:14px">هتضيع الإجابات اللي اخترتها في المحاولة دي.</div>
+    <div class="grid2"><button class="btn ghost" onclick="document.getElementById('exitmask').remove()">كمّل</button>
+    <button class="btn" onclick="doExitTest()">اخرج</button></div></div>`;
+  document.body.appendChild(d);
 }
+function doExitTest() {
+  const t = RUN && RUN.test;
+  const m = document.getElementById('exitmask'); if (m) m.remove();
+  RUN = null;
+  if (t) go('subject', { code: t.subject, level: t.level }); else go('home');
+}
+/* رجوع زرار الموبايل: بيرجع خطوة لورا، ومن الرئيسية بس يقفل التطبيق */
+function jawharBack() {
+  const m = document.getElementById('exitmask'); if (m) { m.remove(); return true; }
+  if (document.getElementById('rpmask')) { closeReport(); return true; }
+  const sh = document.querySelector('.sheet-wrap'); if (sh) { sh.remove(); return true; }
+  const s = S.screen || {};
+  if (!S.session) return false;
+  if (s.name === 'test') { askExit(); return true; }
+  if (s.name === 'admin') {
+    if (s.tab && s.tab !== 'overview') { go('admin', { tab: 'overview' }); return true; }
+    go('home'); return true;
+  }
+  if (s.name === 'subject' || s.name === 'result' || s.name === 'results' || s.name === 'settings') { go('home'); return true; }
+  return false;
+}
+window.jawharBack = jawharBack;
 async function finishTest() {
   const r = RUN;
   const correct = (r.flags || []).filter(Boolean).length;
@@ -1113,6 +1142,14 @@ async function repFixExplain(id, qid) {
 async function repOk(id) {
   const v = (document.getElementById('rn-' + id) || {}).value || '';
   await finishReport(id, 'ok', v.trim() || 'اتأكد إن السؤال صح');
+}
+
+function downloadApk() {
+  const a = document.createElement('a');
+  a.href = 'jawhar.apk'; a.download = 'jawhar.apk'; a.rel = 'noopener';
+  document.body.appendChild(a); a.click();
+  setTimeout(() => a.remove(), 0);
+  toast('بيتحمّل… لو مافتحش، جرّب من المتصفح.');
 }
 
 /* ---------- boot ---------- */
