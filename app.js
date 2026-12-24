@@ -455,6 +455,7 @@ async function renderHome() {
     </div>`;
   shell('جوهر', body, { tab: 'home' });
   startCountdown();
+  checkUpdate();
   maybeAskNotifications();
 }
 
@@ -1144,6 +1145,40 @@ async function repOk(id) {
   await finishReport(id, 'ok', v.trim() || 'اتأكد إن السؤال صح');
 }
 
+let UPD = null;
+async function checkUpdate() {
+  const nat = nativeBridge();
+  if (!nat || typeof nat.appVersionCode !== 'function') return;
+  try {
+    const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
+    if (!r.ok) return;
+    const j = await r.json();
+    const mine = nat.appVersionCode() || 0;
+    if (j && j.versionCode && j.versionCode > mine) {
+      UPD = { code: j.versionCode, name: j.versionName || '', url: j.url || 'jawhar.apk' };
+      showUpdateBar();
+    }
+  } catch (e) {}
+}
+function showUpdateBar() {
+  if (!UPD || document.getElementById('updbar')) return;
+  const d = document.createElement('div');
+  d.id = 'updbar'; d.className = 'updbar';
+  d.innerHTML = `<div class="updtx"><b>فيه نسخة جديدة من التطبيق</b><span>${UPD.name ? 'نسخة ' + esc(UPD.name) : ''}</span></div>
+    <button class="btn gold" onclick="doUpdate()">ثبّت التحديث</button>`;
+  document.body.appendChild(d);
+}
+function doUpdate() {
+  const nat = nativeBridge();
+  if (!nat || !UPD || typeof nat.installUpdate !== 'function') return toast('افتح التطبيق المثبّت عشان تحدّث من جواه.');
+  if (typeof nat.canInstallUpdates === 'function' && !nat.canInstallUpdates()) {
+    toast('هيظهر لك سؤال يسمح للتطبيق يثبّت تطبيقات — فعّله وارجع اضغط «ثبّت التحديث» تاني.');
+    if (typeof nat.openInstallPermission === 'function') nat.openInstallPermission();
+    return;
+  }
+  toast('بننزّل التحديث… ثانية واحدة.');
+  nat.installUpdate(UPD.url);
+}
 function downloadApk() {
   const a = document.createElement('a');
   a.href = 'jawhar.apk'; a.download = 'jawhar.apk'; a.rel = 'noopener';
