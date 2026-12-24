@@ -219,6 +219,15 @@ function watchDigits() {
 if (document.body) watchDigits(); else document.addEventListener('DOMContentLoaded', watchDigits);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const LEVELS = { easy: 'سهل', medium: 'وسط', hard: 'صعب' };
+const LVLMETA = {
+  easy:   { key: 'easy',   name: 'سهل',   color: '#17864c', soft: '#e7f6ee', badge: 'س', desc: 'أسئلة كل جزء من الكتاب لوحده — ابدأ من هنا.' },
+  medium: { key: 'medium', name: 'وسط',   color: '#a9770b', soft: '#f7eecb', badge: 'و', desc: 'امتحانات على الكتاب كله.' },
+  hard:   { key: 'hard',   name: 'صعب',   color: '#0b3b39', soft: '#e3eeec', badge: 'ص', desc: 'امتحان الإتمام: أسئلة على المادة كاملة.' }
+};
+function lvlChip(k) {
+  const m = LVLMETA[k]; if (!m) return '';
+  return `<span class="lchip" style="background:${m.soft};color:${m.color};border:1px solid ${m.color}33">${m.name}</span>`;
+}
 function daysLeft(iso) {
   const d = new Date(iso), now = new Date();
   const a = new Date(d.getFullYear(), d.getMonth(), d.getDate());
@@ -520,26 +529,39 @@ function showNotices() {
 function renderSubject() {
   const s = S.subjects.find(x => x.code === S.screen.code) || { name: 'مادة', code: S.screen.code, color: '#0a3a38' };
   trackOpen('subject', s.code);
-  const lvl = S.screen.level || 'easy';
-  const tests = S.tests.filter(t => t.subject === s.code && t.level === lvl);
+  const mine = S.tests.filter(t => t.subject === s.code);
   const best = {};
   S.attempts.forEach(a => { if (a.test_id && (!best[a.test_id] || a.score > best[a.test_id])) best[a.test_id] = a.score; });
-  const list = tests.length ? tests.map((t, i) => {
-    const b = best[t.id];
-    return `<button class="test" onclick="startTest('${t.id}')">
-      <span class="num">${num(i + 1)}</span>
-      <div class="tt"><div class="t1">${esc(t.title)}</div>
-      <div class="t2">${t.n ? num(t.n) + ' سؤال · ' : ''}${b != null ? 'أفضل درجة ' + num(Math.round(b)) + ' من ١٠٠' : 'لسه محلتوش'}</div></div>
-      <div class="go">${b != null ? 'أعد' : 'ابدأ'}</div></button>`;
-  }).join('') : '<div class="empty"><div class="ei">' + ICONS.empty + '</div><div class="et">مفيش اختبارات هنا لسه</div><div class="muted">جرّب مستوى تاني.</div></div>';
-  const seg = ['easy', 'medium', 'hard'].map(k =>
-    `<button class="${lvl === k ? 'on' : ''}" onclick="go('subject',{code:'${s.code}',level:'${k}'})">${LEVELS[k]}</button>`).join('');
+  const order = ['easy', 'medium', 'hard'];
+  const sections = order.map(k => {
+    const m = LVLMETA[k];
+    const tests = mine.filter(t => t.level === k);
+    const rows = tests.length ? tests.map((t, i) => {
+      const b = best[t.id];
+      return `<button class="test" onclick="startTest('${t.id}')">
+        <span class="num" style="background:${m.soft};color:${m.color}">${num(i + 1)}</span>
+        <div class="tt"><div class="t1">${esc(t.title)}</div>
+        <div class="t2">${t.n ? num(t.n) + ' سؤال · ' : ''}${m.name}${b != null ? ' · أفضل درجة ' + num(Math.round(b)) + ' من 100' : ' · لسه محلتوش'}</div></div>
+        <div class="go" style="color:${m.color}">${b != null ? 'أعد' : 'ابدأ'}</div></button>`;
+    }).join('') : `<div class="card" style="padding:14px"><div class="muted">مفيش اختبارات في المستوى ده لسه.</div></div>`;
+    return `<div id="lvl-${k}">
+      <div class="lvlhead">
+        <span class="lvlbadge" style="background:${m.color}">${m.badge}</span>
+        <div class="lvltt"><b>مستوى ${m.name}</b><span>${num(tests.length)} اختبار · ${m.desc}</span></div>
+      </div>
+      <div class="lvlbar" style="background:linear-gradient(90deg,${m.color},${m.color}33)"></div>
+      ${rows}</div>`;
+  }).join('');
+  const seg = order.map(k => {
+    const m = LVLMETA[k];
+    return `<button onclick="const el=document.getElementById('lvl-${k}'); if(el) el.scrollIntoView({behavior:'smooth',block:'start'})" style="color:${m.color}">${m.name}</button>`;
+  }).join('');
   shell(s.name, `
-    <div class="seg">${seg}</div>
+    <div class="seg seg-jump">${seg}</div>
     ${(() => { const e = nextExam(s.code); return e ? `<div class="exam-mini">${esc(e.title)}: ${examLine(e)}</div>` : ''; })()}
-    <div class="muted" style="margin:-4px 2px 14px">${lvl === 'easy' ? 'أسئلة كل جزء من الكتاب لوحده — ابدأ من هنا.' : lvl === 'medium' ? 'امتحانات على الكتاب كله.' : 'امتحان الإتمام: ٥٠ سؤال على المادة كاملة.'}</div>
-    ${list}`, { back: "go('home')", tab: 'home' });
-  loadCounts(s.code, tests);
+    <div class="muted" style="margin:-2px 2px 4px">${num(mine.length)} اختبار في 3 مستويات — من الأسهل للأصعب.</div>
+    ${sections}`, { back: "go('home')", tab: 'home' });
+  loadCounts(s.code, mine);
 }
 const COUNTED = {};
 async function loadCounts(code, tests) {
@@ -733,7 +755,7 @@ function renderResults() {
     const [g, col] = grade(avg);
     const rows = list.slice(0, 8).map(a => {
       const t = S.tests.find(x => x.id === a.test_id);
-      return `<div class="row"><div class="sp">${esc(t ? t.title : a.test_id)}<div class="muted">${LEVELS[a.level] || ''} · ${dt(a.created_at)}</div></div>
+      return `<div class="row"><div class="sp">${esc(t ? t.title : a.test_id)}<div class="muted">${lvlChip(a.level)} ${dt(a.created_at)}</div></div>
         <div class="bignum" style="color:${grade(a.score)[1]}">${num(Math.round(a.score))}</div></div>`;
     }).join('');
     return `<div class="card" style="margin-bottom:12px;overflow:hidden">
@@ -949,7 +971,7 @@ async function renderAdmin() {
           const at = oData || [];
           if (!at.length) return '<div class="muted" style="margin:6px 2px 12px">محلش أي امتحان لحد الآن.</div>';
           return '<div class="muted" style="margin:8px 2px 6px">الامتحانات اللي حلّها (الأحدث الأول)</div><div class="card" style="overflow:hidden;margin-bottom:14px">'
-            + at.map(a => `<div class="row"><div class="sp">${esc(a.title)}<div class="muted">${esc(a.subject)} · ${LEVELS[a.level] || a.level} · ${dtt(a.created_at)}</div></div>
+            + at.map(a => `<div class="row"><div class="sp">${esc(a.title)}<div class="muted">${esc(a.subject)} · ${lvlChip(a.level)} ${dtt(a.created_at)}</div></div>
               <div class="bignum">${num(Math.round(a.score))}</div></div>`).join('') + '</div>';
         })() : '')).join('');
     body = sbar + `<div class="muted" style="margin-bottom:8px">${num(list.length)} طالب — الرقم الكبير = عدد المحاولات</div>
@@ -968,7 +990,7 @@ async function renderAdmin() {
     const subName = c => { const s = (st.subjects || []).find(x => x.code === c); return s ? s.name : c; };
     const blocks = Object.keys(bySub).map(code => {
       const rows = bySub[code].map(t => `<div class="row" style="cursor:pointer" onclick="go('admin',{tab:'tests',open:'test',key:'${t.id}'})"><div class="sp">${esc(t.title)}
-          <div class="muted">${LEVELS[t.level] || t.level} · ${num(t.opens || 0)} فتح · ${num(t.attempts || 0)} محاولة · دوس تشوف مين</div></div>
+          <div class="muted">${lvlChip(t.level)} ${num(t.opens || 0)} فتح · ${num(t.attempts || 0)} محاولة · دوس تشوف مين</div></div>
           <div class="bignum">${t.avg == null ? '—' : num(t.avg)}</div></div>`
         + (oKind === 'test' && oKey === t.id ? peopleBlock(oData) : '')).join('');
       return `<div class="h2">${esc(subName(code))}</div><div class="card" style="overflow:hidden;margin-bottom:14px">${rows}</div>`;
