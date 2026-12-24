@@ -542,7 +542,7 @@ function renderSubject() {
         <span class="num" style="background:${m.soft};color:${m.color}">${num(i + 1)}</span>
         <div class="tt"><div class="t1">${esc(t.title)}</div>
         <div class="t2">${t.n ? num(t.n) + ' سؤال · ' : ''}${m.name}${b != null ? ' · أفضل درجة ' + num(Math.round(b)) + ' من 100' : ' · لسه محلتوش'}</div></div>
-        <div class="go" style="color:${m.color}">${b != null ? 'أعد' : 'ابدأ'}</div></button>`;
+        <div class="go" style="background:${m.soft};color:${m.color}">${b != null ? 'أعد' : 'ابدأ'}</div></button>`;
     }).join('') : `<div class="card" style="padding:14px"><div class="muted">مفيش اختبارات في المستوى ده لسه.</div></div>`;
     return `<div id="lvl-${k}">
       <div class="lvlhead">
