@@ -1179,9 +1179,15 @@ function doUpdate() {
   toast('بننزّل التحديث… ثانية واحدة.');
   nat.installUpdate(UPD.url);
 }
-function downloadApk() {
+async function downloadApk() {
+  let url = 'jawhar.apk';
+  try {
+    const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
+    if (r.ok) { const j = await r.json(); if (j && j.url) url = j.url; }
+  } catch (e) {}
+  const name = url.split('/').pop() || 'jawhar.apk';
   const a = document.createElement('a');
-  a.href = 'jawhar.apk'; a.download = 'jawhar.apk'; a.rel = 'noopener';
+  a.href = url; a.download = name; a.rel = 'noopener';
   document.body.appendChild(a); a.click();
   setTimeout(() => a.remove(), 0);
   toast('بيتحمّل… لو مافتحش، جرّب من المتصفح.');
